@@ -350,6 +350,10 @@ The app image installs the `yara` CLI. Docker Compose mounts the local `rules/`
 directory into `/app/rules`, so rule edits can be picked up without rebuilding
 the image.
 
+YARA also accepts validated source packages through the engine's Rules dialog.
+Packages carry checksums, provenance and licenses, compile locally with yarac,
+and support explicit activation and rollback. See the pilot.33 deployment notes.
+
 Docker uses PostgreSQL for shared state. This lets the web app, Linux worker,
 and Windows Defender worker all read and write the same scan queue. SQLite is
 still available when `MASP_DATABASE_URL` is not set, but do not use SQLite for a

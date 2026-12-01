@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import type { components, paths } from './api.generated'
 
 type Schemas = components['schemas']
@@ -43,7 +44,7 @@ type Options<P extends Route, M extends Methods<P>> = PathOptions<Operation<P, M
 export function request<P extends Route, M extends Methods<P>>(route: P, method: M, options: Options<NoInfer<P>, NoInfer<M>>): Promise<Result<Operation<P, M>>> {
   let path: string = route.slice('/api/ui/v1'.length)
   for (const [name, value] of Object.entries(options.params || {})) path = path.replace(`{${name}}`, encodeURIComponent(String(value)))
-  if (/\{[^}]+\}/.test(path)) throw new Error('Missing API path parameter.')
+  if (/\{[^}]+\}/.test(path)) throw new Error(t("Missing API path parameter."))
   if (options.query?.size) path += `?${options.query}`
   return api(path, { method: method.toUpperCase(), body: options.body, csrf: options.csrf, signal: options.signal })
 }
@@ -70,7 +71,7 @@ async function api<T>(path: string, options: { method?: string; body?: unknown; 
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
     if (response.status === 401 && path !== '/session' && path !== '/session/login') window.dispatchEvent(new Event('masp-session-expired'))
-    throw new ApiError(response.status, typeof payload?.detail === 'string' ? payload.detail : `Request failed (${response.status}).`, response.headers.get('X-Request-ID'))
+    throw new ApiError(response.status, typeof payload?.detail === 'string' ? payload.detail : t("Request failed ({0}).", response.status), response.headers.get('X-Request-ID'))
   }
   return response.status === 204 ? undefined as T : response.json()
 }

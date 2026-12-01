@@ -6,6 +6,8 @@ import shutil
 import subprocess
 from time import monotonic, perf_counter
 
+from fastapi import HTTPException
+
 from app.models import EngineResultInput, ScanRecord
 from app.services.findings import evidence_object, normalized_finding
 from app.services.sample_paths import resolve_sample_path, sample_path_error
@@ -42,6 +44,7 @@ def rule_dir_signature(rules_dir: Path) -> tuple:
     """
     entries: list[tuple[str, int]] = []
     for root, _dirs, files in os.walk(rules_dir):
+        _dirs[:] = [name for name in _dirs if name != ".packages"]
         for name in files:
             if (name.endswith(".yar") or name.endswith(".yara")) and not name.endswith(".disabled"):
                 full = os.path.join(root, name)
@@ -142,7 +145,7 @@ def get_yara_config(
             ),
             DEFAULT_TIMEOUT_SECONDS,
         ),
-        "enabled": shutil.which(command) is not None and bool(rule_files),
+        "enabled": shutil.which(command) is not None and (bool(rule_files) or (rules_dir / ".yara-active.json").exists()),
     }
 
 
@@ -150,6 +153,18 @@ def check_yara_health(
     config_override: dict[str, str] | None = None,
 ) -> dict[str, str | bool]:
     config = get_yara_config(config_override)
+    from app.services import yara_packages
+    try:
+        managed = yara_packages.active_package(Path(str(config["rules_dir"])))
+        if managed:
+            directory, package = managed
+            yara_packages.compile_package(directory, str(config["command"]))
+            return {"ok": True, "status": "available", "detail": f"{package.name} {package.version}: {package.rule_count} compiled rules",
+                    "signature_version": package.id, "service_state": "available"}
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {"ok": False, "status": "unavailable", "detail": str(exc)[:2048]}
+    except HTTPException as exc:
+        return {"ok": False, "status": "unavailable", "detail": str(exc.detail)}
     command = str(config["command"])
     path = shutil.which(command)
     if path is None:
@@ -192,7 +207,7 @@ def check_yara_health(
     return {
         "ok": True,
         "status": "available",
-        "detail": f"{command} {version} found at {path}; {config['rule_count']} rules loaded.",
+        "detail": f"{command} {version} found at {path}; {config['rule_count']} local source files discovered. Package activation verifies compilation.",
         "product_version": version,
         "engine_version": version,
         "signature_version": f"{config['rule_count']} rules",
@@ -209,6 +224,16 @@ def run_yara_engine(
     command = str(config["command"])
     timeout = int(config["timeout_seconds"])
     rules_dir = Path(str(config["rules_dir"]))
+    from app.services import yara_packages
+    managed = None
+    try:
+        managed = yara_packages.active_package(rules_dir)
+        if managed:
+            return yara_packages.scan(managed, command, scan, timeout)
+    except (HTTPException, OSError, ValueError, RuntimeError) as exc:
+        return build_result(status="failed", detected=False, signature=None, severity="info",
+            confidence=0, raw_output="", error_message=str(exc.detail if isinstance(exc, HTTPException) else exc)[:4096],
+            duration_ms=elapsed_ms(started_at), signature_version=managed[1].id if managed else None)
     rule_files = cached_rule_files(rules_dir)
 
     if shutil.which(command) is None:
@@ -419,15 +444,11 @@ def list_rule_files(rules_dir: Path) -> list[Path]:
         path
         for pattern in ("*.yar", "*.yara")
         for path in rules_dir.rglob(pattern)
-        if path.is_file() and not path.name.endswith(".disabled")
+        if path.is_file() and ".packages" not in path.relative_to(rules_dir).parts and not path.name.endswith(".disabled")
     )
 
 
 def resolve_rules_dir(configured_rules_dir: Path) -> Path:
-    if configured_rules_dir.is_dir():
-        return configured_rules_dir
-    if DEFAULT_RULES_DIR.is_dir():
-        return DEFAULT_RULES_DIR
     return configured_rules_dir
 
 
@@ -452,7 +473,7 @@ def scan_single_invocation(
     the caller to fall back to per-file scanning for isolation. Fallback covers
     a non-zero exit (bad rule file / duplicate rule identifier) or an OS error,
     so one broken rule file cannot suppress every other rule's matches. A
-    timeout raises :class:`YaraBatchTimeout` instead — see that class.
+    timeout raises :class:`YaraBatchTimeout` instead â€” see that class.
     """
     args = [command, "-w", *[str(rule_file) for rule_file in rule_files], str(sample_path)]
     try:

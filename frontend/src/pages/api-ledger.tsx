@@ -1,3 +1,4 @@
+import { t, numberLocale } from '../lib/i18n'
 import { ErrorMessage } from '../components/error-message'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -56,9 +57,9 @@ export default function ApiLedger({ session }: { session?: Session }) {
         csrf: session.csrf_token, body: { scans: draft },
       })
       const ids = (values: number[]) => values.length ? values.join(', ') : 'none'
-      setReceipt(`Deleted IDs: ${ids(result.deleted_ids)}. Blocked IDs: ${ids(result.blocked_ids)}. File cleanup unconfirmed IDs: ${ids(result.cleanup_failed_ids)}.`)
+      setReceipt(t("Deleted IDs: {0}. Blocked IDs: {1}. File cleanup unconfirmed IDs: {2}.", ids(result.deleted_ids), ids(result.blocked_ids), ids(result.cleanup_failed_ids)))
     } catch (failure) {
-      setError(`${failure instanceof Error ? failure.message : 'Deletion failed.'} The request may have partially completed. Refresh and review current records before another deletion.`)
+      setError(t("{0} The request may have partially completed. Refresh and review current records before another deletion.", failure instanceof Error ? failure.message : 'Deletion failed.'))
     } finally {
       setRequiresRefresh(true); setSelected([]); setDraft(null); setBusy(false); sending.current = false
     }
@@ -82,77 +83,76 @@ export default function ApiLedger({ session }: { session?: Session }) {
     if (before) next.set('before', String(before)); else next.delete('before')
     setParams(next)
   }
-  return <section className="page management-page"><div className="page-heading"><div><p className="eyebrow">AUTOMATION HISTORY</p>
-    <h1>Integration scans</h1><p className="muted">API and ICAP submissions. Manual scans and archive children are excluded.</p></div>
-    <Button variant="secondary" disabled={scans.isFetching || locked} onClick={() => { void refresh() }}>Refresh ledger</Button></div>
+  return <section className="page management-page"><div className="page-heading"><div><p className="eyebrow">{t("AUTOMATION HISTORY")}</p>
+    <h1>{t("Integration scans")}</h1><p className="muted">{t("API and ICAP submissions. Manual scans and archive children are excluded.")}</p></div>
+    <Button variant="secondary" disabled={scans.isFetching || locked} onClick={() => { void refresh() }}>{t("Refresh ledger")}</Button></div>
     {admin && <Button variant="destructive" disabled={locked || scans.isFetching || !!scans.error || requiresRefresh || selected.length === 0}
       onClick={() => setDraft((scans.data?.items ?? []).filter(scan => selected.includes(scan.id)).map(scan => ({
         scan_id: scan.id, attempt: scan.attempt_count, job_revision: scan.job_revision,
-      })))}>Delete selected ({selected.length})</Button>}
-    {receipt && <p role="status" className="callout">{receipt}</p>}
+      })))}>{t("Delete selected (")}{selected.length})</Button>}
+    {receipt && <p role="status" className="callout">{t(receipt)}</p>}
     {error && <p role="alert" className="error"><ErrorMessage message={error} /></p>}
-    {requiresRefresh && <p className="callout">Refresh ledger to review the current records before selecting again.</p>}
-    <p className="callout">Recorded risk is not a clean verdict or proof of complete coverage. Open a report to review the backend decision.
-      Deferred intake appears only after a scan is created. Client names reflect current configuration; IDs identify recorded ownership.</p>
-    <form key={params.toString()} onSubmit={filter} className="submission-card" aria-label="Ledger filters"><fieldset disabled={locked} className="history-filters">
-      <label>Filename, hash or case<input name="q" maxLength={200} defaultValue={params.get('q') || ''} /></label>
-      <label>Source<select name="source" defaultValue={params.get('source') || 'all'}><option value="all">API and ICAP</option><option value="api">API</option><option value="icap">ICAP</option></select></label>
-      <label>Status<select name="status" defaultValue={params.get('status') || 'all'}>{['all', 'active', 'queued', 'running', 'finalizing', 'completed', 'partial', 'failed', 'skipped'].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-      <label>Recorded risk<select name="risk" defaultValue={params.get('risk') || 'all'}>{['all', 'pending', 'info', 'metadata_only', 'low', 'medium', 'high', 'critical', 'not_allowed'].map(value => <option key={value} value={value}>{value === 'all' ? 'All risk levels' : value === 'not_allowed' ? 'Not allowed (client rules)' : RISK_LABELS[value] || value}</option>)}</select></label>
-      <label>Client<select name="client_id" defaultValue={params.get('client_id') || ''} disabled={!clientChoices.data && !clientChoices.error}>
-        <option value="">All clients</option>
+    {requiresRefresh && <p className="callout">{t("Refresh ledger to review the current records before selecting again.")}</p>}
+    <p className="callout">{t("Recorded risk is not a clean verdict or proof of complete coverage. Open a report to review the backend decision. Deferred intake appears only after a scan is created. Client names reflect current configuration; IDs identify recorded ownership.")}</p>
+    <form key={params.toString()} onSubmit={filter} className="submission-card" aria-label={t("Ledger filters")}><fieldset disabled={locked} className="history-filters">
+      <label>{t("Filename, hash or case")}<input name="q" maxLength={200} defaultValue={params.get('q') || ''} /></label>
+      <label>{t("Source")}<select name="source" defaultValue={params.get('source') || 'all'}><option value="all">{t("API and ICAP")}</option><option value="api">API</option><option value="icap">ICAP</option></select></label>
+      <label>{t("Status")}<select name="status" defaultValue={params.get('status') || 'all'}>{['all', 'active', 'queued', 'running', 'finalizing', 'completed', 'partial', 'failed', 'skipped'].map(value => <option key={value} value={value}>{t(value)}</option>)}</select></label>
+      <label>{t("Recorded risk")}<select name="risk" defaultValue={params.get('risk') || 'all'}>{['all', 'pending', 'info', 'metadata_only', 'low', 'medium', 'high', 'critical', 'not_allowed'].map(value => <option key={value} value={value}>{value === 'all' ? t("All risk levels") : value === 'not_allowed' ? t("Not allowed (client rules)") : RISK_LABELS[value] || value}</option>)}</select></label>
+      <label>{t("Client")}<select name="client_id" defaultValue={params.get('client_id') || ''} disabled={!clientChoices.data && !clientChoices.error}>
+        <option value="">{t("All clients")}</option>
         {clientChoices.data?.items.map(choice => <option key={choice.id} value={choice.id}>{choice.display_name} ({choice.client_key}) · #{choice.id}</option>)}
         {params.get('client_id') && !clientChoices.data?.items.some(choice => String(choice.id) === params.get('client_id')) &&
-          <option value={params.get('client_id')!}>Client #{params.get('client_id')}</option>}
+          <option value={params.get('client_id')!}>{t("Client #")}{params.get('client_id')}</option>}
       </select></label>
-      <label><input name="unassigned" type="checkbox" defaultChecked={params.get('unassigned') === 'true'} /> Unassigned only (overrides client)</label>
+      <label><input name="unassigned" type="checkbox" defaultChecked={params.get('unassigned') === 'true'} /> {t("Unassigned only (overrides client)")}</label>
       <DateRangeFields params={params} idPrefix="ledger" />
-      <Button type="submit" disabled={scans.isFetching}>Apply filters</Button><Button type="button" variant="secondary" onClick={() => setParams({})}>Reset filters</Button>
+      <Button type="submit" disabled={scans.isFetching}>{t("Apply filters")}</Button><Button type="button" variant="secondary" onClick={() => setParams({})}>{t("Reset filters")}</Button>
     </fieldset></form>
-    {scans.isPending && <p role="status">Loading automation history…</p>}
+    {scans.isPending && <p role="status">{t("Loading automation history…")}</p>}
     {scans.error && <p role="alert" className="error"><ErrorMessage message={scans.error.message || ''} /></p>}
     {!requiresRefresh && !scans.error && scans.data && <>
-      {!scans.data.items.length && <p>No automation scans match these filters.</p>}
-      {scans.data.items.length > 0 && <div className="history-table-wrap" role="region" aria-label="Automation history" tabIndex={0}>
+      {!scans.data.items.length && <p>{t("No automation scans match these filters.")}</p>}
+      {scans.data.items.length > 0 && <div className="history-table-wrap" role="region" aria-label={t("Automation history")} tabIndex={0}>
         <table className="history-table compact-table"><thead><tr>
           {admin && <th scope="col" className="selection-column">
             <SelectAllCheckbox selectable={scans.data.items.filter(scan => !ACTIVE.includes(scan.status)).map(scan => scan.id).slice(0, 20)}
               selected={selected} disabled={locked || scans.isFetching} onChange={setSelected} /></th>}
-          <th scope="col">Sample</th><th scope="col">Source</th><th scope="col">Client</th>
-          <th scope="col">Status</th><th scope="col">Recorded risk</th><th scope="col">Submitted</th><th scope="col">Open</th>
+          <th scope="col">{t("Sample")}</th><th scope="col">{t("Source")}</th><th scope="col">{t("Client")}</th>
+          <th scope="col">{t("Status")}</th><th scope="col">{t("Recorded risk")}</th><th scope="col">{t("Submitted")}</th><th scope="col">{t("Open")}</th>
         </tr></thead><tbody>
         {scans.data.items.map(scan => <tr key={scan.id} className={!ACTIVE.includes(scan.status) && isAlertRisk(scan.risk_level) && scan.exception_id == null ? 'row-alert' : ''}>
-          {admin && <td className="selection-column"><input type="checkbox" aria-label={`Select scan ${scan.id}`} checked={selected.includes(scan.id)}
+          {admin && <td className="selection-column"><input type="checkbox" aria-label={t("Select scan {0}", scan.id)} checked={selected.includes(scan.id)}
             disabled={locked || scans.isFetching || ACTIVE.includes(scan.status) || (!selected.includes(scan.id) && selected.length >= 20)}
             onChange={() => setSelected(current => current.includes(scan.id) ? current.filter(id => id !== scan.id) : [...current, scan.id])} /></td>}
           <td className="cell-name"><Link to={`/api-ledger/scans/${scan.id}`} title={scan.filename}>{scan.filename}</Link>
-            <small title={scan.sha256}>#{scan.id} · {scan.sha256.slice(0, 16)}… · {scan.size_bytes.toLocaleString()} B{scan.case_name ? ` · ${scan.case_name}` : ''}</small></td>
+            <small title={scan.sha256}>#{scan.id} · {scan.sha256.slice(0, 16)}… · {scan.size_bytes.toLocaleString(numberLocale())} B{scan.case_name ? ` · ${scan.case_name}` : ''}</small></td>
           <td>{scan.source.toUpperCase()}</td>
-          <td className="cell-name">{scan.service_client_id === null ? <span className="muted">Unassigned</span>
+          <td className="cell-name">{scan.service_client_id === null ? <span className="muted">{t("Unassigned")}</span>
             : <Button variant="secondary" className="link-button" disabled={locked} onClick={() => {
                 const next = new URLSearchParams(params); next.set('client_id', String(scan.service_client_id)); next.delete('unassigned'); next.delete('before'); setParams(next)
-              }} aria-label={`Filter client #${scan.service_client_id}`} title={`Filter client #${scan.service_client_id}`}>#{scan.service_client_id} {scan.client_name || 'Name unavailable'}</Button>}</td>
-          <td>{scan.status}</td>
+              }} aria-label={t("Filter client #{0}", scan.service_client_id)} title={t("Filter client #{0}", scan.service_client_id)}>#{scan.service_client_id} {scan.client_name || t("Name unavailable")}</Button>}</td>
+          <td>{t(scan.status)}</td>
           <td><div className="risk-cell"><RiskBadge level={scan.risk_level} score={scan.risk_score} pending={ACTIVE.includes(scan.status)} failed={scan.status === 'failed'} unavailable={scan.unavailable_engines} />
             {scan.not_allowed_label && <NotAllowedBadge label={scan.not_allowed_label} />}<RuleBadge action={scan.rule_action} />
             <ExceptionBadge id={scan.exception_id} /></div></td>
           <td><small><Timestamp value={scan.created_at} /></small></td>
-          <td className="cell-actions"><Link to={`/api-ledger/scans/${scan.id}`}>Report</Link>
-            {scan.batch_id !== null && <Link to={`/api-ledger/batches/${scan.batch_id}`}>Batch</Link>}
+          <td className="cell-actions"><Link to={`/api-ledger/scans/${scan.id}`}>{t("Report")}</Link>
+            {scan.batch_id !== null && <Link to={`/api-ledger/batches/${scan.batch_id}`}>{t("Batch")}</Link>}
             {admin && offersException(scan) && <Button variant="secondary" className="link-button" disabled={locked}
-              aria-label={`Add exception for scan ${scan.id}`} onClick={() => { setReceipt(''); setExceptionFor({
-                sha256: scan.sha256, filename: scan.filename, clientId: scan.service_client_id, clientName: scan.client_name }) }}>Add exception</Button>}</td>
+              aria-label={t("Add exception for scan {0}", scan.id)} onClick={() => { setReceipt(''); setExceptionFor({
+                sha256: scan.sha256, filename: scan.filename, clientId: scan.service_client_id, clientName: scan.client_name }) }}>{t("Add exception")}</Button>}</td>
         </tr>)}</tbody></table></div>}
-      {Boolean(params.get('before') || scans.data.next_before) && <div className="history-pagination"><Button variant="secondary" disabled={locked || scans.isFetching || !params.get('before')} onClick={() => paginate()}>Newest scans</Button>
-        <Button variant="secondary" disabled={locked || scans.isFetching || !scans.data.next_before} onClick={() => paginate(scans.data!.next_before!)}>Older scans</Button></div>}
+      {Boolean(params.get('before') || scans.data.next_before) && <div className="history-pagination"><Button variant="secondary" disabled={locked || scans.isFetching || !params.get('before')} onClick={() => paginate()}>{t("Newest scans")}</Button>
+        <Button variant="secondary" disabled={locked || scans.isFetching || !scans.data.next_before} onClick={() => paginate(scans.data!.next_before!)}>{t("Older scans")}</Button></div>}
     </>}
     {session && <ExceptionDialog target={exceptionFor} session={session} onClose={() => setExceptionFor(null)}
-      onAdded={(id, target) => { setExceptionFor(null); setReceipt(`Exception #${id} added for ${target.filename}. The next copy of this file is allowed; recorded scans keep their decisions.`) }} />}
-    <Dialog open={draft !== null} onOpenChange={open => { if (!open && !busy) setDraft(null) }} title="Delete selected automation scans?"
-      description="Only these records will be checked and deleted individually. Active scans, registered parents, shared samples and pending notifications remain protected. This does not delete batches recursively.">
-      <p>Scan IDs: {draft?.map(row => row.scan_id).join(', ')}</p>
-      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setDraft(null)}>Cancel</Button>
-        <Button variant="destructive" disabled={busy || !draft?.length} onClick={() => { void deleteSelected() }}>{busy ? 'Deleting?' : 'Confirm deletion'}</Button></div>
+      onAdded={(id, target) => { setExceptionFor(null); setReceipt(t("Exception #{0} added for {1}. The next copy of this file is allowed; recorded scans keep their decisions.", id, target.filename)) }} />}
+    <Dialog open={draft !== null} onOpenChange={open => { if (!open && !busy) setDraft(null) }} title={t("Delete selected automation scans?")}
+      description={t("Only these records will be checked and deleted individually. Active scans, registered parents, shared samples and pending notifications remain protected. This does not delete batches recursively.")}>
+      <p>{t("Scan IDs:")} {draft?.map(row => row.scan_id).join(', ')}</p>
+      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setDraft(null)}>{t("Cancel")}</Button>
+        <Button variant="destructive" disabled={busy || !draft?.length} onClick={() => { void deleteSelected() }}>{busy ? t("Deleting?") : t("Confirm deletion")}</Button></div>
     </Dialog>
   </section>
 }

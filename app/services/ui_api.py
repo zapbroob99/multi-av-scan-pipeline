@@ -42,6 +42,7 @@ from app.services import engine_usage
 from app.services import profile_admin
 from app.services import client_storage_admin
 from app.services import credential_admin
+from app.services import icap_routes
 from app.services import ledger_read
 from app.services import user_admin
 from app.services import audit_read
@@ -73,6 +74,7 @@ from app.services.worker_runtime import get_worker_status
 from app.services.worker_health import health_interval_seconds
 from app.services.worker_scheduling import eligible_worker_node_ids_for_engine_instance
 from app.services.yara_rules import list_yara_rules, save_yara_rule, toggle_yara_rule, delete_yara_rule
+from app.services import yara_packages, yara_rules
 
 
 PREFIX = "/api/ui/v1"
@@ -152,10 +154,12 @@ class BrowserRoute(APIRoute):
                 ):
                     raise HTTPException(403, "Invalid CSRF token. Refresh your session.")
                 if not upload:
+                    package_upload = request.method == "POST" and self.path == PREFIX + "/engines/{instance_id}/rule-packages"
+                    body_limit = yara_packages.MAX_BODY if package_upload else BODY_LIMIT
                     body = bytearray()
                     async for chunk in request.stream():
-                        if len(body) + len(chunk) > BODY_LIMIT:
-                            raise HTTPException(413, "Browser API body exceeds 128 KiB.")
+                        if len(body) + len(chunk) > body_limit:
+                            raise HTTPException(413, f"Browser API body exceeds {body_limit} bytes.")
                         body.extend(chunk)
                     request._body = bytes(body)
             try:
@@ -727,6 +731,18 @@ def read_browser_service_clients(limit: int = Query(default=20, ge=1, le=100),
 @router.get('/service-clients/create-options', response_model=credential_admin.ClientCreateOptions)
 def browser_client_create_options():
     return credential_admin.options()
+
+
+@router.get('/icap/services', response_model=icap_routes.RouteSnapshot)
+def read_icap_services():
+    return icap_routes.read()
+
+
+@router.put('/icap/services', response_model=icap_routes.RouteSnapshot)
+def save_icap_services(request: Request, body: icap_routes.RouteChange):
+    from app.icap.config import load_icap_config
+    set_audit_context(request, action='icap.services.update', target_type='icap_service', actor=request.state.ui_user)
+    return icap_routes.save(body, load_icap_config().service_name)
 
 
 @router.post('/service-clients', response_model=credential_admin.ClientCreated, status_code=201)
@@ -1435,16 +1451,63 @@ def require_yara(instance_id):
         raise HTTPException(409, "This instance does not support YARA rules.")
 
 
+def yara_package_context(instance_id):
+    require_yara(instance_id)
+    instance = instance_or_404(instance_id)
+    from app.services.engine_registry import runtime_config
+    config = runtime_config(instance)
+    return yara_rules.get_rules_dir(instance_id), str(config["command"])
+
+
+@router.get("/engines/{instance_id}/rule-packages", response_model=yara_packages.PackageState)
+def yara_package_status(instance_id: int):
+    root, _ = yara_package_context(instance_id)
+    return yara_packages.state(root)
+
+
+@router.post("/engines/{instance_id}/rule-packages", response_model=yara_packages.PackageInfo)
+def upload_yara_package(instance_id: int, body: yara_packages.PackageUpload, request: Request):
+    root, command = yara_package_context(instance_id)
+    if not yara_packages.validation_slots.acquire(blocking=False):
+        raise HTTPException(429, "YARA package validation is busy. Try again later.")
+    try:
+        package = yara_packages.upload(root, command, body.archive_base64)
+    finally:
+        yara_packages.validation_slots.release()
+    set_audit_context(request, action="engine.package.validate", target_type="engine", target_id=instance_id,
+                      details={"package_id": package.id})
+    return package
+
+
+@router.post("/engines/{instance_id}/rule-packages/activate", response_model=yara_packages.PackageState)
+def activate_yara_package(instance_id: int, body: yara_packages.PackageChange, request: Request):
+    root, command = yara_package_context(instance_id)
+    result = yara_packages.activate(root, command, body)
+    db.request_engine_node_health_check(instance_id)
+    set_audit_context(request, action="engine.package.activate", target_type="engine", target_id=instance_id,
+                      details={"package_id": body.package_id})
+    return result
+
+
+@router.post("/engines/{instance_id}/rule-packages/rollback", response_model=yara_packages.PackageState)
+def rollback_yara_package(instance_id: int, body: yara_packages.PackageChange, request: Request):
+    root, command = yara_package_context(instance_id)
+    result = yara_packages.activate(root, command, body, rollback=True)
+    db.request_engine_node_health_check(instance_id)
+    set_audit_context(request, action="engine.package.rollback", target_type="engine", target_id=instance_id)
+    return result
+
+
 @router.get("/engines/{instance_id}/rules", response_model=RulesPayload)
 def rules(instance_id: int):
     require_yara(instance_id)
-    return {"rules": list_yara_rules()}
+    return {"rules": list_yara_rules(instance_id)}
 
 
 @router.post("/engines/{instance_id}/rules", status_code=201, response_model=RuleSaved)
 def upload_rule(instance_id: int, body: RuleBody, request: Request):
     require_yara(instance_id)
-    saved = save_yara_rule(body.filename, body.content.encode("utf-8"))
+    saved = save_yara_rule(body.filename, body.content.encode("utf-8"), instance_id)
     db.request_engine_node_health_check(instance_id)
     set_audit_context(request, action="engine.rules.save", target_type="engine", target_id=instance_id)
     return {"name": saved.name}
@@ -1453,7 +1516,7 @@ def upload_rule(instance_id: int, body: RuleBody, request: Request):
 @router.post("/engines/{instance_id}/rules/{name}/toggle", response_model=RuleSaved)
 def toggle_rule(instance_id: int, name: str, request: Request):
     require_yara(instance_id)
-    result = toggle_yara_rule(name)
+    result = toggle_yara_rule(name, instance_id)
     db.request_engine_node_health_check(instance_id)
     set_audit_context(request, action="engine.rules.toggle", target_type="engine", target_id=instance_id)
     return {"name": result.name}
@@ -1462,6 +1525,6 @@ def toggle_rule(instance_id: int, name: str, request: Request):
 @router.delete("/engines/{instance_id}/rules/{name}", status_code=204)
 def delete_rule(instance_id: int, name: str, request: Request):
     require_yara(instance_id)
-    delete_yara_rule(name)
+    delete_yara_rule(name, instance_id)
     db.request_engine_node_health_check(instance_id)
     set_audit_context(request, action="engine.rules.delete", target_type="engine", target_id=instance_id)

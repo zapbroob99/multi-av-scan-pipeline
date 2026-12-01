@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.icap import protocol, server
 from app.icap.config import IcapConfig
 from app.icap.config import load_icap_config
+from app.services.icap_routes import Route, RouteSnapshot
 from app.models import StoredSample
 from app.services.decisions import ScanDecision
 
@@ -154,6 +155,23 @@ class IcapServerTests(unittest.TestCase):
         asyncio.run(_run())
         self.assertTrue(bytes(writer.buffer).startswith(b"ICAP/1.0 200 OK\r\n"))
         self.assertIn(b"Methods:", bytes(writer.buffer))
+
+    def test_managed_service_uses_its_own_source_ip_on_the_same_port(self) -> None:
+        route = Route(service='drive', client_key='drive-test', allowed_ips=['10.20.30.50'])
+        snapshot = RouteSnapshot(revision='x' * 64, routes=[route])
+        config = IcapConfig(allowed_ips=frozenset({'127.0.0.1'}))
+
+        async def request(service: str, peer: str) -> bytes:
+            writer = FakeWriter(peer=(peer, 5555))
+            reader = await _make_reader(f'OPTIONS icap://s/{service} ICAP/1.0\r\nHost: s\r\n\r\n'.encode())
+            await server.handle_connection(reader, writer, config)
+            return bytes(writer.buffer)
+
+        with patch('app.services.icap_routes.read', return_value=snapshot):
+            self.assertTrue(asyncio.run(request('drive', '10.20.30.50')).startswith(b'ICAP/1.0 200'))
+            self.assertIn(b'403 Forbidden', asyncio.run(request('masp', '10.20.30.50')))
+            self.assertEqual(asyncio.run(request('drive', '10.20.30.51')), b'')
+            self.assertIn(b'403 Forbidden', asyncio.run(request('unknown', '127.0.0.1')))
 
     def test_clean_file_is_allowed_204(self) -> None:
         out, _ = run_handler(reqmod_message(b"clean-bytes"), self.config, decision_action="allow")

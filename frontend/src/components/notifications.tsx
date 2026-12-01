@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -11,7 +12,7 @@ import { Button } from './ui/button'
 
 type Detection = components['schemas']['Detection']
 
-const SOURCE_LABEL: Record<string, string> = { manual: 'Manual', api: 'API', icap: 'ICAP' }
+const SOURCE_LABEL: Record<string, string> = { manual: t("Manual"), api: 'API', icap: 'ICAP' }
 const PROBLEM_STATES = new Set(['warning', 'critical', 'unknown'])
 
 function detectionLink(item: Detection) {
@@ -62,51 +63,51 @@ export function NotificationBell({ admin, csrf }: { admin: boolean; csrf: string
     if (event.key === 'Escape' && open) { setOpen(false); toggle.current?.focus() }
   }}>
     <Button ref={toggle} variant="secondary" className="icon-button notifications-toggle" aria-expanded={open} aria-controls="notifications-panel"
-      aria-label={count ? `Notifications, ${countText} need attention` : 'Notifications'} title="Notifications" onClick={() => setOpen(value => !value)}>
+      aria-label={count ? t("Notifications, {0} need attention", countText) : t("Notifications")} title={t("Notifications")} onClick={() => setOpen(value => !value)}>
       <Bell size={16} aria-hidden="true" />
       {count > 0 && <span className={`notifications-count notifications-count-${tone}`} aria-hidden="true">{countText}</span>}
     </Button>
-    {open && <div id="notifications-panel" ref={panel} className="notifications-panel" role="dialog" aria-label="Notifications" tabIndex={-1}>
-      <div className="notifications-head"><h2>Notifications</h2>
+    {open && <div id="notifications-panel" ref={panel} className="notifications-panel" role="dialog" aria-label={t("Notifications")} tabIndex={-1}>
+      <div className="notifications-head"><h2>{t("Notifications")}</h2>
         {detections.length > 0 && <div className="notifications-actions">
           {detections.some(item => item.unread) && <Button variant="secondary" disabled={act.isPending}
-            onClick={() => act.mutate({ action: 'read', through: detections[0].scan_id })}>Mark as read</Button>}
-          <Button variant="secondary" disabled={act.isPending} title="Remove these detections from this list; scan history keeps them"
-            onClick={() => act.mutate({ action: 'clear', through: detections[0].scan_id })}>Clear</Button></div>}</div>
+            onClick={() => act.mutate({ action: 'read', through: detections[0].scan_id })}>{t("Mark as read")}</Button>}
+          <Button variant="secondary" disabled={act.isPending} title={t("Remove these detections from this list; scan history keeps them")}
+            onClick={() => act.mutate({ action: 'clear', through: detections[0].scan_id })}>{t("Clear")}</Button></div>}</div>
       {act.error && <p role="alert" className="error"><ErrorMessage message={act.error.message} /></p>}
-      {admin && <section className="notifications-section" aria-label="System">
-        <h3>System</h3>
-        {health.isPending && <p className="muted notifications-empty">Checking MASP…</p>}
+      {admin && <section className="notifications-section" aria-label={t("System")}>
+        <h3>{t("System")}</h3>
+        {health.isPending && <p className="muted notifications-empty">{t("Checking MASP…")}</p>}
         {healthUnreadable && <div className="notification notification-unknown"><HelpCircle size={16} aria-hidden="true" />
-          <div><p className="notification-title"><strong>System health</strong><span>Unknown</span></p>
-            <p>The health report could not be read, so the system state is unknown.</p></div></div>}
-        {health.data && !problems.length && <p className="notification notification-ok"><CheckCircle2 size={16} aria-hidden="true" />All systems normal.</p>}
+          <div><p className="notification-title"><strong>{t("System health")}</strong><span>{t("Unknown")}</span></p>
+            <p>{t("The health report could not be read, so the system state is unknown.")}</p></div></div>}
+        {health.data && !problems.length && <p className="notification notification-ok"><CheckCircle2 size={16} aria-hidden="true" />{t("All systems normal.")}</p>}
         {problems.length > 0 && <ul>{problems.map(check => {
           const Icon = HEALTH_ICONS[check.state]
           return <li key={check.key} className={`notification notification-${check.state}`}><Icon size={16} aria-hidden="true" />
-            <div><p className="notification-title"><strong>{check.label}</strong><span>{HEALTH_STATE_LABEL[check.state]}</span></p>
-              <p>{check.summary}</p></div>
-            {check.link && <Link to={check.link} aria-label={`Open ${check.label}`}>Open</Link>}</li>
+            <div><p className="notification-title"><strong>{t(check.label)}</strong><span>{HEALTH_STATE_LABEL[check.state]}</span></p>
+              <p>{t(check.summary)}</p></div>
+            {check.link && <Link to={check.link} aria-label={t("Open {0}", check.label)}>{t("Open")}</Link>}</li>
         })}</ul>}
       </section>}
-      <section className="notifications-section" aria-label="Detections">
-        <h3>Detections</h3>
-        {feed.isPending && <p className="muted notifications-empty">Loading…</p>}
+      <section className="notifications-section" aria-label={t("Detections")}>
+        <h3>{t("Detections")}</h3>
+        {feed.isPending && <p className="muted notifications-empty">{t("Loading…")}</p>}
         {feed.error && <p role="alert" className="error"><ErrorMessage message={feed.error.message} /></p>}
         {feed.data && !detections.length && <p className="muted notifications-empty">{feed.data.cleared
-          ? <>No new detections. Earlier ones stay in the <Link to="/dashboard">dashboard</Link> and the <Link to="/api-ledger">Integration scans</Link>.</>
-          : 'No detections recorded.'}</p>}
+          ? <>{t("No new detections. Earlier ones stay in the")} <Link to="/dashboard">{t("dashboard")}</Link> {t("and the")} <Link to="/api-ledger">{t("Integration scans")}</Link>.</>
+          : t("No detections recorded.")}</p>}
         {detections.length > 0 && <ul>{detections.map(item => <li key={item.scan_id}>
           <Link to={detectionLink(item)} className={`notification notification-detection${item.unread ? ' is-unread' : ''}`}>
             <span className="notification-marker" aria-hidden="true" />
-            <div><p className="notification-title"><strong>{item.filename || `Scan #${item.scan_id}`}</strong>
-              <span>{item.unread ? 'New' : ''}</span></p>
-              <p className="notification-meta">{item.verdict === 'critical' ? 'Critical' : 'High'} risk · {SOURCE_LABEL[item.source] ?? item.source}
-                {item.client_name ? ` · ${item.client_name}` : ''}{item.archive_member ? ' · archive member' : ''} · <Timestamp value={item.completed_at} /></p></div>
+            <div><p className="notification-title"><strong>{item.filename || t("Scan #{0}", item.scan_id)}</strong>
+              <span>{item.unread ? t("New") : ''}</span></p>
+              <p className="notification-meta">{item.verdict === 'critical' ? t("Critical") : t("High")} {t("risk ·")} {SOURCE_LABEL[item.source] ?? item.source}
+                {item.client_name ? ` · ${item.client_name}` : ''}{item.archive_member ? t(" · archive member") : ''} · <Timestamp value={item.completed_at} /></p></div>
           </Link></li>)}</ul>}
-        {feed.data?.unread_capped && <p className="muted notifications-empty">More than {unread} new detections; the newest are listed.</p>}
+        {feed.data?.unread_capped && <p className="muted notifications-empty">{t("More than")} {unread} {t("new detections; the newest are listed.")}</p>}
       </section>
-      {admin && <p className="notifications-foot"><Link to="/system/overview">Open system health</Link></p>}
+      {admin && <p className="notifications-foot"><Link to="/system/overview">{t("Open system health")}</Link></p>}
     </div>}
   </div>
 }

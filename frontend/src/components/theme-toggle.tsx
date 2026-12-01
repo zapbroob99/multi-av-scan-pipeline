@@ -1,3 +1,4 @@
+import { t, getLanguage } from '../lib/i18n'
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Button } from './ui/button'
@@ -28,8 +29,9 @@ export function ThemeToggle({ className }: { className?: string }) {
     return value
   })
   const next = theme === 'dark' ? 'light' : 'dark'
-  return <Button type="button" variant="secondary" className={className} aria-label={`Switch to ${next} theme`}
-    title={`Switch to ${next} theme`} onClick={() => {
+  const nextLabel = getLanguage() === 'tr' ? next === 'light' ? 'açık' : 'koyu' : next
+  return <Button type="button" variant="secondary" className={className} aria-label={t("Switch to {0} theme", nextLabel)}
+    title={t("Switch to {0} theme", nextLabel)} onClick={() => {
       applyTheme(next)
       try { localStorage.setItem(THEME_STORAGE_KEY, next) } catch { /* Theme still applies for this page. */ }
       setTheme(next)

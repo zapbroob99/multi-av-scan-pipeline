@@ -47,6 +47,7 @@ FRONTEND_FILES = (
 )
 FRONTEND_DIRS = ("frontend/public", "frontend/src")
 EXTRA_FILES = (
+    "tools/build_yara_package.py",
     "docs/deployment/PILOT.md",
     "docs/security/LDAP_AUTHENTICATION.md",
     "tools/generate_secret_key.py",
@@ -79,10 +80,16 @@ def apply_brand(payloads: list[tuple[str, bytes]], profile: Path) -> list[tuple[
     """Apply a deployment's display name and single-path glyph to the release copy."""
     brand = json.loads(profile.read_text(encoding="utf-8"))
     name, glyph = brand["name"], brand["glyph"]
+    tagline = brand.get("tagline")
+    tagline_en = brand.get("tagline_en")
     if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 ]{0,39}", name) or name != name.strip():
         raise ValueError("Invalid deployment display name")
     if len(glyph) > 4096 or not re.fullmatch(r"[Mm][MmZzLlHhVvCcSsQqTtAa0-9,. +\-]+", glyph):
         raise ValueError("Invalid deployment logo path")
+    if tagline is not None and (not isinstance(tagline, str) or not re.fullmatch(r"[A-Za-z0-9 ÇĞİÖŞÜçğıöşü.,/&()-]{1,100}", tagline)):
+        raise ValueError("Invalid deployment tagline")
+    if tagline_en is not None and (not isinstance(tagline_en, str) or not re.fullmatch(r"[A-Za-z0-9 .,/&()-]{1,100}", tagline_en)):
+        raise ValueError("Invalid English deployment tagline")
     # Never rename protocol headers, environment variables, persisted keys,
     # Windows service paths, image tags, or the operator's CLI.
     app_files = {"app/main.py", "app/services/ui_api.py", "app/services/connection_settings.py",
@@ -92,8 +99,17 @@ def apply_brand(payloads: list[tuple[str, bytes]], profile: Path) -> list[tuple[
     branded = []
     for path, data in payloads:
         if (path.startswith("frontend/src/") or path == "frontend/index.html" or path in app_files
-                or path.startswith("tests/") or path.startswith("docs/") or path == "frontend/public/favicon.svg"):
+                or path.startswith("tests/") or path.startswith("docs/") or path == "frontend/public/favicon.svg"
+                or (path.startswith("app/services/") and b"CONSOLE_GUIDE =" in data)):
             content = DISPLAY_NAME.sub(name, data.decode("utf-8"))
+            if tagline and path == "frontend/src/lib/tr.json" and tagline_en:
+                catalog = json.loads(content)
+                catalog[tagline_en] = tagline
+                content = json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
+            if tagline_en and path == "frontend/src/main.tsx":
+                content = content.replace("Multi-engine malware scanning on your own infrastructure.", tagline_en)
+            if tagline_en and path == "frontend/src/pages/about.tsx":
+                content = content.replace("Multi-engine malware scan orchestration.", tagline_en + ".")
             if path in {"frontend/src/components/brand-mark.tsx", "frontend/public/favicon.svg"}:
                 content, changed = re.subn(r'(<path\b[^>]*?\sd=")[^"]+(")', rf'\g<1>{glyph}\2', content)
                 if changed != 1:
@@ -145,7 +161,8 @@ def collect_files() -> list[Path]:
         directory = ROOT_DIR / directory_name
         if not directory.is_dir():
             raise RuntimeError(f"required directory missing: {directory_name}")
-        files.extend(path for path in directory.rglob("*") if path.is_file())
+        files.extend(path for path in directory.rglob("*") if path.is_file()
+                     and not (directory_name == "rules" and any(part.startswith(".") for part in path.relative_to(directory).parts)))
 
     selected: list[Path] = []
     for path in sorted(set(files)):

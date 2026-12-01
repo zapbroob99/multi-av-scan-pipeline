@@ -90,11 +90,20 @@ ICAP has no standard auth. Trust is network-level: run the gateway on a private
 network/subnet and, if needed, restrict clients with `MASP_ICAP_ALLOWED_IPS`.
 There is no bearer token as in the REST API.
 
-Identity is deployment-bound. Set `MASP_ICAP_SERVICE_CLIENT_KEY` to a client
-created in **Service Clients**. If multiple consuming systems need distinct
-engine profiles or ledger ownership, run separate ICAP instances with unique
-listeners/service names and bind each instance to its own client key. Do not
-derive client identity from arbitrary ICAP headers or NAT-obscured source IPs.
+The original service identity is deployment-bound. Set `MASP_ICAP_SERVICE_CLIENT_KEY`
+to a client created in **Service Clients**. Additional consuming systems use
+separate named service paths on the same listener. Do not derive client identity
+from arbitrary ICAP headers or NAT-obscured source IPs.
+
+The console's **Integrations > ICAP gateways > ICAP services on this port** editor
+adds named paths on the same listener. For example, `drive` bound to the
+`drive-test` service client uses `icap://host:1344/drive` and that client's
+default profile. Each managed path requires at least one exact source IP address.
+The gateway checks the path and source for every request and reads saved routes
+from the shared database, so adding or editing a path needs no container restart.
+The original deployment path and its `MASP_ICAP_SERVICE_CLIENT_KEY` remain the
+fallback for existing clients. The listener's bind address and published port
+remain deployment settings because Docker owns the host socket.
 
 The key is resolved on every request, exactly as **System > ICAP and SIEM**
 shows it beside each gateway: an enabled client with an enabled profile, the

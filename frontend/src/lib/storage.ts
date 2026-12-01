@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import type { components } from './api.generated'
 
 type Schemas = components['schemas']
@@ -13,36 +14,36 @@ export type ObjectState = StorageObject['state']
 /** Every state is shown as what it means. "Light check passed" is deliberately
  * not "clean": a light check never runs an antivirus engine. */
 export const STATE_LABELS: Record<ObjectState, string> = {
-  waiting: 'Waiting to settle',
-  changed: 'Changed, waiting to settle',
-  light_passed: 'Light check passed (not antivirus scanned)',
-  light_detected: 'Detected or blocked by a rule',
-  allowed: 'Allowed by a rule (not scanned)',
-  full_pending: 'Awaiting antivirus scan',
-  unreadable: 'Unreadable',
-  removed: 'Removed',
+  waiting: t("Waiting to settle"),
+  changed: t("Changed, waiting to settle"),
+  light_passed: t("Light check passed (not antivirus scanned)"),
+  light_detected: t("Detected or blocked by a rule"),
+  allowed: t("Allowed by a rule (not scanned)"),
+  full_pending: t("Awaiting antivirus scan"),
+  unreadable: t("Unreadable"),
+  removed: t("Removed"),
 }
 
 export const STATE_ORDER: ObjectState[] = ['light_detected', 'full_pending', 'light_passed', 'allowed', 'waiting', 'changed', 'unreadable', 'removed']
 
 export const KIND_LABELS: Record<StorageFinding['kind'], string> = {
-  rule_block: 'Blocked by a profile rule',
-  type_mismatch: 'Extension does not match content',
-  hash_block: 'Hash on blocklist',
+  rule_block: t("Blocked by a profile rule"),
+  type_mismatch: t("Extension does not match content"),
+  hash_block: t("Hash on blocklist"),
   // Findings recorded under folder settings from before profile rules.
-  type_policy: 'Content type not permitted (earlier settings)',
-  archive_policy: 'Archive not permitted (earlier settings)',
+  type_policy: t("Content type not permitted (earlier settings)"),
+  archive_policy: t("Archive not permitted (earlier settings)"),
 }
 
 export const FAMILY_LABELS: Record<string, string> = {
-  executable: 'Executables (PE, ELF, Mach-O, Java class, shortcut)',
-  script: 'Scripts (by extension or #! header)',
-  archive: 'Archives (zip, 7z, rar, gzip, tar, cab)',
-  office: 'Office documents (OOXML, legacy Office, RTF)',
+  executable: t("Executables (PE, ELF, Mach-O, Java class, shortcut)"),
+  script: t("Scripts (by extension or #! header)"),
+  archive: t("Archives (zip, 7z, rar, gzip, tar, cab)"),
+  office: t("Office documents (OOXML, legacy Office, RTF)"),
   pdf: 'PDF',
-  image: 'Images (PNG, JPEG, GIF, BMP)',
+  image: t("Images (PNG, JPEG, GIF, BMP)"),
   markup: 'XML',
-  unrecognized: 'Unrecognized (plain text, CSV, other data)',
+  unrecognized: t("Unrecognized (plain text, CSV, other data)"),
 }
 
 export function formatBytes(value: number) {

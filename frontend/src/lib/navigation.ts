@@ -1,42 +1,43 @@
+import { t } from './i18n'
 /** One task map drives the rail, section navigation and location trail. */
 export type NavigationItem = { to: string; label: string; admin?: boolean; prefixes?: string[] }
 export type NavigationArea = { id: string; label: string; admin?: boolean; items: NavigationItem[] }
 export const NAVIGATION: NavigationArea[] = [
-  { id: 'scans', label: 'Scans', items: [
-    { to: '/dashboard', label: 'Manual scans', prefixes: ['/scans/', '/batches/', '/files/'] },
-    { to: '/api-ledger', label: 'Integration scans' },
-    { to: '/scans/new', label: 'Submit sample' },
-    { to: '/hash-scan', label: 'Hash lookup' },
+  { id: 'scans', label: t("Scans"), items: [
+    { to: '/dashboard', label: t("Manual scans"), prefixes: ['/scans/', '/batches/', '/files/'] },
+    { to: '/api-ledger', label: t("Integration scans") },
+    { to: '/scans/new', label: t("Submit sample") },
+    { to: '/hash-scan', label: t("Hash lookup") },
   ] },
-  { id: 'integrations', label: 'Integrations', admin: true, items: [
-    { to: '/service-clients', label: 'Connected systems' },
-    { to: '/integrations/gateways', label: 'ICAP gateways' },
+  { id: 'integrations', label: t("Integrations"), admin: true, items: [
+    { to: '/service-clients', label: t("Connected systems") },
+    { to: '/integrations/gateways', label: t("ICAP gateways") },
   ] },
-  { id: 'storage', label: 'Storage', items: [
-    { to: '/storage', label: 'Watched folders', prefixes: ['/storage/locations/'] },
-    { to: '/storage/access', label: 'Sources & access', admin: true },
-    { to: '/storage/intake', label: 'File intake', admin: true },
-    { to: '/storage/findings', label: 'Folder findings' },
+  { id: 'storage', label: t("Storage"), items: [
+    { to: '/storage', label: t("Watched folders"), prefixes: ['/storage/locations/'] },
+    { to: '/storage/access', label: t("Sources & access"), admin: true },
+    { to: '/storage/intake', label: t("File intake"), admin: true },
+    { to: '/storage/findings', label: t("Folder findings") },
   ] },
-  { id: 'policies', label: 'Policies', admin: true, items: [
-    { to: '/policies/profiles', label: 'Scan profiles' },
-    { to: '/engines/hash-list', label: 'Hash list' },
-    { to: '/engines/exceptions', label: 'File exceptions' },
+  { id: 'policies', label: t("Policies"), admin: true, items: [
+    { to: '/policies/profiles', label: t("Scan profiles") },
+    { to: '/engines/hash-list', label: t("Hash list") },
+    { to: '/engines/exceptions', label: t("File exceptions") },
   ] },
-  { id: 'infrastructure', label: 'Scan infrastructure', admin: true, items: [
-    { to: '/system/overview', label: 'Health & overview' },
-    { to: '/engines', label: 'Engines' },
-    { to: '/system', label: 'Workers' },
-    { to: '/system/pools', label: 'Worker groups' },
-    { to: '/system/runtime', label: 'Runtime & queue' },
+  { id: 'infrastructure', label: t("Scan infrastructure"), admin: true, items: [
+    { to: '/system/overview', label: t("Health & overview") },
+    { to: '/engines', label: t("Engines") },
+    { to: '/system', label: t("Workers") },
+    { to: '/system/pools', label: t("Worker groups") },
+    { to: '/system/runtime', label: t("Runtime & queue") },
   ] },
-  { id: 'administration', label: 'Administration', admin: true, items: [
-    { to: '/administration/connections', label: 'Directory sign-in' },
-    { to: '/users', label: 'Operators' },
-    { to: '/scan-policy', label: 'Limits & API behavior' },
-    { to: '/administration/notifications', label: 'Notifications' },
-    { to: '/system/retention', label: 'Retention & cleanup' },
-    { to: '/audit', label: 'Audit trail' },
+  { id: 'administration', label: t("Administration"), admin: true, items: [
+    { to: '/administration/connections', label: t("Directory sign-in") },
+    { to: '/users', label: t("Operators") },
+    { to: '/scan-policy', label: t("Limits & API behavior") },
+    { to: '/administration/notifications', label: t("Notifications") },
+    { to: '/system/retention', label: t("Retention & cleanup") },
+    { to: '/audit', label: t("Audit trail") },
   ] },
 ]
 
@@ -56,10 +57,10 @@ export function visibleNavigation(admin: boolean) {
 }
 
 export function locationTrail(path: string): [string, string] {
-  if (path === '/account') return ['Personal', 'Account']
-  if (path === '/about') return ['Personal', 'About']
-  if (path === '/system/delivery') return ['Help', 'Connection and delivery monitoring']
-  if (path === '/configuration') return ['Help', 'Configuration guide']
+  if (path === '/account') return [t("Personal"), t("Account")]
+  if (path === '/about') return [t("Personal"), t("About")]
+  if (path === '/system/delivery') return [t("Help"), t("Connection and delivery monitoring")]
+  if (path === '/configuration') return [t("Help"), t("Configuration guide")]
   const match = navigationFor(path)
-  return match ? [match.area.label, match.item.label] : ['MASP', 'Workspace']
+  return match ? [match.area.label, match.item.label] : ['MASP', t("Workspace")]
 }

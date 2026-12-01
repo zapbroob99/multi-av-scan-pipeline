@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -59,9 +60,9 @@ export default function StorageLocationForm({ session }: { session: Session }) {
   }
   function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError('')
-    if (!name.trim() || !clientId || !profileId || !backend) { setError('Name, client, profile and backend are required.'); return }
+    if (!name.trim() || !clientId || !profileId || !backend) { setError(t("Name, client, profile and backend are required.")); return }
     if (![stability, interval].every(value => Number.isInteger(Number(value)) && Number(value) > 0)) {
-      setError('Settle time and crawl interval must be whole numbers of seconds.'); return
+      setError(t("Settle time and crawl interval must be whole numbers of seconds.")); return
     }
     setReview(true)
   }
@@ -81,58 +82,53 @@ export default function StorageLocationForm({ session }: { session: Session }) {
         await client.invalidateQueries({ queryKey: ['storage-presence'] })
         navigate(`/storage/locations/${created.id}`)
       }
-    } catch (e) { setError(`${(e as Error).message} Nothing is retried automatically; reopen the folder to see what was stored.`) }
+    } catch (e) { setError(t("{0} Nothing is retried automatically; reopen the folder to see what was stored.", (e as Error).message)) }
     finally { setBusy(false); setReview(false) }
   }
 
-  if (session.user.role !== 'admin') return <section className="empty"><h1>Administrator access required</h1></section>
+  if (session.user.role !== 'admin') return <section className="empty"><h1>{t("Administrator access required")}</h1></section>
   const pending = options.isPending || (locationId !== null && existing.isPending)
   const loadError = options.error || existing.error
   return <section className="page management-page">
-    <div className="page-heading"><div><p className="eyebrow">FOLDER SCANNING</p><h1>{locationId ? 'Edit watched folder' : 'Watch a folder'}</h1>
-      <p className="muted">{locationId && existing.data ? <code>{locationPath(existing.data)}</code> : 'A folder MASP reads itself, judging each file by the client’s profile rules.'}</p></div>
+    <div className="page-heading"><div><p className="eyebrow">{t("FOLDER SCANNING")}</p><h1>{locationId ? t("Edit watched folder") : t("Watch a folder")}</h1>
+      <p className="muted">{locationId && existing.data ? <code>{locationPath(existing.data)}</code> : t("A folder MASP reads itself, judging each file by the client’s profile rules.")}</p></div>
       <BackLink to={back} /></div>
-    {pending && <p role="status">Loading…</p>}
+    {pending && <p role="status">{t("Loading…")}</p>}
     {loadError && <p role="alert" className="error"><ErrorMessage message={loadError.message || ''} /></p>}
-    {locationId && existing.data?.policy_invalid && <p className="notice error" role="alert">The stored folder settings could not be read, so they
-      cannot be edited here without silently replacing them with defaults. Correct them in the database or recreate the folder.</p>}
-    {!pending && !loadError && options.data && loaded && <form onSubmit={prepare} className="submission-card" aria-label="Folder settings">
-      <h2>Folder</h2>
-      <label>Name<input value={name} maxLength={128} required onChange={e => setName(e.target.value)} /></label>
-      <label>Service client<select value={clientId} required disabled={locationId !== null || Boolean(presetClient)} onChange={e => { setClientId(e.target.value); setProfileId('') }}>
-        <option value="">Select a client</option>{options.data.clients.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
-          {item.name} ({item.client_key}){item.enabled ? '' : ' · disabled'}</option>)}</select></label>
-      <label>Scan profile<select value={profileId} required onChange={e => setProfileId(e.target.value)}>
-        <option value="">Select a profile</option>{chosenClient?.profiles.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
-          {item.name}{item.enabled ? '' : ' · disabled'}</option>)}</select></label>
-      <p className="muted">Every file in the folder takes the first rule of this profile it matches, like a file the client sends.
-        Light check and Block are applied while the folder is read; a file a Scan rule matches waits until antivirus scanning of folders is available.
-        {chosenClient && <> Edit the rules on <Link to={`/policies/profiles/${chosenClient.id}`}>{chosenClient.name}'s Scan profiles</Link>.</>}</p>
-      <label>Storage backend<select value={backend} required disabled={locationId !== null} onChange={e => setBackend(e.target.value)}>
-        <option value="">Select a backend</option>{options.data.backends.map(key => <option key={key} value={key}>{key}</option>)}</select></label>
-      {!options.data.backends.length && <p className="notice error" role="alert">No storage backend is configured on this deployment. Backends are
-        deployment settings (MASP_DEFERRED_STORAGE_BACKENDS_JSON); the console never accepts a filesystem path.</p>}
-      <label>Folder inside the backend<input value={prefix} maxLength={512} disabled={locationId !== null} placeholder="uploads/finance"
+    {locationId && existing.data?.policy_invalid && <p className="notice error" role="alert">{t("The stored folder settings could not be read, so they cannot be edited here without silently replacing them with defaults. Correct them in the database or recreate the folder.")}</p>}
+    {!pending && !loadError && options.data && loaded && <form onSubmit={prepare} className="submission-card" aria-label={t("Folder settings")}>
+      <h2>{t("Folder")}</h2>
+      <label>{t("Name")}<input value={name} maxLength={128} required onChange={e => setName(e.target.value)} /></label>
+      <label>{t("Service client")}<select value={clientId} required disabled={locationId !== null || Boolean(presetClient)} onChange={e => { setClientId(e.target.value); setProfileId('') }}>
+        <option value="">{t("Select a client")}</option>{options.data.clients.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
+          {item.name} ({item.client_key}){item.enabled ? '' : t(" · disabled")}</option>)}</select></label>
+      <label>{t("Scan profile")}<select value={profileId} required onChange={e => setProfileId(e.target.value)}>
+        <option value="">{t("Select a profile")}</option>{chosenClient?.profiles.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
+          {item.name}{item.enabled ? '' : t(" · disabled")}</option>)}</select></label>
+      <p className="muted">{t("Every file in the folder takes the first rule of this profile it matches, like a file the client sends. Light check and Block are applied while the folder is read; a file a Scan rule matches waits until antivirus scanning of folders is available.")} {chosenClient && <> {t("Edit the rules on")} <Link to={`/policies/profiles/${chosenClient.id}`}>{chosenClient.name}{t("'s Scan profiles")}</Link>.</>}</p>
+      <label>{t("Storage backend")}<select value={backend} required disabled={locationId !== null} onChange={e => setBackend(e.target.value)}>
+        <option value="">{t("Select a backend")}</option>{options.data.backends.map(key => <option key={key} value={key}>{key}</option>)}</select></label>
+      {!options.data.backends.length && <p className="notice error" role="alert">{t("No storage backend is configured on this deployment. Backends are deployment settings (MASP_DEFERRED_STORAGE_BACKENDS_JSON); the console never accepts a filesystem path.")}</p>}
+      <label>{t("Folder inside the backend")}<input value={prefix} maxLength={512} disabled={locationId !== null} placeholder="uploads/finance"
         onChange={e => setPrefix(e.target.value)} /></label>
-      <p className="muted">The client's storage access must cover this folder, and watched folders on one backend must not overlap. Client, backend and
-        folder cannot change later: the inventory describes exactly this tree.</p>
-      <label className="check-row"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Enabled</label>
+      <p className="muted">{t("The client's storage access must cover this folder, and watched folders on one backend must not overlap. Client, backend and folder cannot change later: the inventory describes exactly this tree.")}</p>
+      <label className="check-row"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> {t("Enabled")}</label>
 
-      <h2>Reading</h2>
-      <label>Ignored names (one pattern per line)<textarea rows={4} value={ignore} spellCheck={false} onChange={e => setIgnore(e.target.value)} /></label>
-      <label>Settle time (seconds without change before inspection)<input value={stability} inputMode="numeric" onChange={e => setStability(e.target.value)} /></label>
-      <label>Crawl interval (seconds between complete crawls)<input value={interval} inputMode="numeric" onChange={e => setIntervalSeconds(e.target.value)} /></label>
+      <h2>{t("Reading")}</h2>
+      <label>{t("Ignored names (one pattern per line)")}<textarea rows={4} value={ignore} spellCheck={false} onChange={e => setIgnore(e.target.value)} /></label>
+      <label>{t("Settle time (seconds without change before inspection)")}<input value={stability} inputMode="numeric" onChange={e => setStability(e.target.value)} /></label>
+      <label>{t("Crawl interval (seconds between complete crawls)")}<input value={interval} inputMode="numeric" onChange={e => setIntervalSeconds(e.target.value)} /></label>
       {error && <p role="alert" className="error"><ErrorMessage message={error} /></p>}
-      <Button type="submit" disabled={busy || Boolean(locationId && existing.data?.policy_invalid)}>Review</Button>
+      <Button type="submit" disabled={busy || Boolean(locationId && existing.data?.policy_invalid)}>{t("Review")}</Button>
     </form>}
     <Dialog open={review} locked={busy} onOpenChange={open => { if (!open && !busy) setReview(false) }}
-      title={locationId ? 'Save this folder?' : 'Watch this folder?'}
-      description={locationId ? 'Changes apply to files inspected afterwards; files already inspected are judged again only when they change.'
-        : 'The storage protection worker starts reading it on its next sweep if the backend is mounted there.'}>
+      title={locationId ? t("Save this folder?") : t("Watch this folder?")}
+      description={locationId ? t("Changes apply to files inspected afterwards; files already inspected are judged again only when they change.")
+        : t("The storage protection worker starts reading it on its next sweep if the backend is mounted there.")}>
       <p><strong>{name.trim()}</strong> · {backend}:/{prefix.trim()}</p>
-      <p>Rules of {chosenProfile?.name ?? 'the selected profile'} · settles after {stability} s · crawled every {interval} s{enabled ? '' : ' · disabled'}</p>
-      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setReview(false)}>Cancel</Button>
-        <Button disabled={busy} onClick={() => { void save() }}>{busy ? 'Saving…' : 'Confirm'}</Button></div>
+      <p>{t("Rules of")} {chosenProfile?.name ?? t("the selected profile")} {t("· settles after")} {stability} {t("s · crawled every")} {interval} s{enabled ? '' : t(" · disabled")}</p>
+      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setReview(false)}>{t("Cancel")}</Button>
+        <Button disabled={busy} onClick={() => { void save() }}>{busy ? t("Saving…") : t("Confirm")}</Button></div>
     </Dialog>
   </section>
 }

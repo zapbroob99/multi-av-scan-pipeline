@@ -1,3 +1,4 @@
+import { t, getLanguage } from './i18n'
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 export function cn(...values: ClassValue[]) { return twMerge(clsx(values)) }
@@ -56,16 +57,19 @@ export function withDateWindow(params: URLSearchParams) {
 /** Operator timestamps in the browser's time zone, always labelled with their offset so none is ambiguous. */
 export function formatTimestamp(value: string | number | null | undefined) {
   const time = validTime(value)
-  if (time === null) return 'Not recorded'
+  if (time === null) return t("Not recorded")
   const date = new Date(time)
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+  const day = getLanguage() === 'tr'
+    ? `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`
+    : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  return day + ' '
     + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${zoneLabel(date)}`
 }
 
 /** The same instant in UTC, as stored; shown on hover beside the local time. */
 export function formatUtcTimestamp(value: string | number | null | undefined) {
   const time = validTime(value)
-  return time === null ? 'Not recorded' : new Date(time).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
+  return time === null ? t("Not recorded") : new Date(time).toISOString().slice(0, 19).replace('T', ' ') + ' UTC'
 }
 
 /** ISO 8601 form for a <time> element's dateTime, or null when nothing was recorded. */
@@ -75,15 +79,21 @@ export function isoTimestamp(value: string | number | null | undefined) {
 }
 
 export function heartbeatLabel(timestamp: number | null | undefined, age: number) {
-  if (!timestamp || !Number.isFinite(timestamp) || timestamp < 0) return 'No heartbeat recorded'
-  if (!Number.isFinite(age) || age >= 48 * 3600) return `Last heartbeat ${formatTimestamp(timestamp)}`
-  return `Heartbeat ${shortAge(age)} ago`
+  if (!timestamp || !Number.isFinite(timestamp) || timestamp < 0) return t("No heartbeat recorded")
+  if (!Number.isFinite(age) || age >= 48 * 3600) return t("Last heartbeat {0}", formatTimestamp(timestamp))
+  return t("Heartbeat {0} ago", shortAge(age))
 }
 
 /** Compact age for list rows: "45 s", "12 min", "3 h", "5 d". */
 export function shortAge(seconds: number) {
+  if (getLanguage() === 'tr') {
+    if (seconds < 90) return `${Math.max(0, Math.round(seconds))} sn`
+    if (seconds < 90 * 60) return `${Math.round(seconds / 60)} dk`
+    if (seconds < 48 * 3600) return `${Math.round(seconds / 3600)} sa`
+    return `${Math.round(seconds / 86400)} gün`
+  }
   if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`
-  if (seconds < 90 * 60) return `${Math.round(seconds / 60)} min`
+  if (seconds < 90 * 60) return t("{0} min", Math.round(seconds / 60))
   if (seconds < 48 * 3600) return `${Math.round(seconds / 3600)} h`
   return `${Math.round(seconds / 86400)} d`
 }

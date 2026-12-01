@@ -16,6 +16,37 @@
 
 ## Upgrade notes
 
+### Offline YARA packages (pilot.33)
+
+Open **Scan infrastructure > Engines > YARA > Rules**. Choose the prepared
+source ZIP under **Rule packages**, select **Validate package**, then review
+and confirm activation. Refresh after an uncertain response. **Restore previous
+set** switches back to the previous package or local files. Existing scans may
+finish with their original package. The report records its SHA-256.
+
+Verify YARA is included in the scan profile being used and request a worker
+health check after deployment. The default pilot app and Linux worker share the
+rules directory. Remote workers need the same source package and selection on
+their configured directory; uploading here does not distribute it automatically.
+Keep old package directories while scans can still use them. Backup/restore
+already includes the rules directory and its active selection.
+
+Use **Local rule files** for individual files. They are used when no package is
+active. Package metadata includes a rule declaration count, source version,
+source URL and license. Compilation rejects duplicate identifiers and unresolved
+dependencies. Informational categories (packer, hunting, indicator, metadata)
+retain findings without a detection. Other matches use recorded severity, with
+medium as the default; confidence is an adapter value, not a false-positive
+probability.
+
+To prepare future packages on the builder, run `tools/build_yara_package.py
+--help`. Keep source licenses and attribution with the ZIP. Source packages
+are compiled on trusted hosts using the installed YARA version. Upload limits
+are 4 MiB compressed and 32 MiB expanded. Validation allows up to 60 seconds
+for compilation. Deployment-scale throughput and false-positive evaluation
+against institutional files remain outstanding.
+
+
 ### Deployment branding (pilot.31)
 
 Release builders can supply a local JSON file to `package_pilot_release.py

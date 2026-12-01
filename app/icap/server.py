@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 
 from starlette.concurrency import run_in_threadpool
 
 from app.database import init_db, set_setting
 from app.icap import activity
 from app.icap import protocol
+from app.services import icap_routes
 from app.icap.config import IcapConfig, load_icap_config
 from app.services.ingest import UploadTooLargeError, store_bytes
 from app.services.decisions import ScanDecision
@@ -497,7 +499,14 @@ async def handle_connection(
 ) -> None:
     peer = writer.get_extra_info("peername")
     peer_ip = peer[0] if isinstance(peer, tuple) else None
+    managed_source = False
     if config.allowed_ips and peer_ip not in config.allowed_ips:
+        try:
+            routes = await run_in_threadpool(icap_routes.read)
+            managed_source = any(peer_ip in route.allowed_ips for route in routes.routes)
+        except Exception as exc:  # noqa: BLE001 - a broken route table cannot widen access
+            log(f"ICAP route lookup failed: {exc!r}")
+    if config.allowed_ips and peer_ip not in config.allowed_ips and not managed_source:
         log(f"rejected connection from {describe_peer(peer_ip)} (not in allowlist)")
         activity.count("connections_rejected")
         activity.event("rejected", "Connection refused: source is not in MASP_ICAP_ALLOWED_IPS", peer=describe_peer(peer_ip))
@@ -537,11 +546,30 @@ async def handle_connection(
                 await writer.drain()
                 break
 
+            try:
+                route = await run_in_threadpool(
+                    icap_routes.resolve, head.service, config.service_name, config.service_client_key
+                )
+            except Exception as exc:  # noqa: BLE001 - invalid routing must fail closed
+                log(f"ICAP route lookup failed: {exc!r}")
+                writer.write(protocol.build_block_response(message=MESSAGE_NOT_SCANNED))
+                await writer.drain()
+                break
+            if route is None or (route.allowed_ips and peer_ip not in route.allowed_ips) or (
+                not route.allowed_ips and config.allowed_ips and peer_ip not in config.allowed_ips
+            ):
+                activity.count("connections_rejected")
+                activity.event("rejected", "Unknown ICAP service or source not allowed", peer=describe_peer(peer_ip))
+                writer.write(protocol.build_block_response(message=MESSAGE_NOT_SCANNED))
+                await writer.drain()
+                break
+            request_config = replace(config, service_client_key=route.client_key)
+
             if head.method == "OPTIONS":
                 writer.write(
                     protocol.build_options_response(
-                        preview_bytes=config.preview_bytes,
-                        max_connections=config.max_connections,
+                        preview_bytes=request_config.preview_bytes,
+                        max_connections=request_config.max_connections,
                     )
                 )
                 await writer.drain()
@@ -555,15 +583,15 @@ async def handle_connection(
                 # queueing unboundedly. The body is still unread at that point, so
                 # the desynchronized connection is closed.
                 if scan_slots is None:
-                    keep_alive = await handle_modification(head, reader, writer, config)
+                    keep_alive = await handle_modification(head, reader, writer, request_config)
                 elif not await _acquire_scan_slot(scan_slots, config.admission_timeout_seconds):
                     await respond_fail_action(
-                        writer, head, config, "admission timeout (no scan slot)"
+                        writer, head, request_config, "admission timeout (no scan slot)"
                     )
                     break
                 else:
                     try:
-                        keep_alive = await handle_modification(head, reader, writer, config)
+                        keep_alive = await handle_modification(head, reader, writer, request_config)
                     finally:
                         scan_slots.release()
                 if not keep_alive:

@@ -21,7 +21,7 @@ function mount(fail = false) {
 describe('Service clients', () => {
   it('protects managed clients and confirms a scoped state update with CSRF', async () => {
     const fetcher = mount()
-    await userEvent.click(await screen.findByRole('button', { name: 'Manage Managed' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Manage Default integration client' }))
     await userEvent.click(screen.getByRole('tab', { name: 'Settings' }))
     const managed = within(await screen.findByRole('form', { name: 'Edit client 1' }))
     expect(managed.getByRole('button')).toBeDisabled()
@@ -64,7 +64,7 @@ describe('Service clients', () => {
   })
   it('opens only the selected client, supports keyboard tabs and clears tokens when leaving credentials', async () => {
     const fetcher = mount()
-    await screen.findByRole('button', { name: 'Manage Managed' })
+    await screen.findByRole('button', { name: 'Manage Default integration client' })
     expect(screen.queryByRole('form')).toBeNull()
     expect(screen.queryByRole('tab')).toBeNull()
     const clientButton = screen.getByRole('button', { name: 'Manage <script>Client</script>' })

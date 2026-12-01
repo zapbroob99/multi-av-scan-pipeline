@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -13,25 +14,25 @@ export function EngineUsage({ instanceId }: { instanceId: number }) {
       params: { instance_id: instanceId }, query: new URLSearchParams(after ? { after: String(after) } : {}), signal,
     }), retry: false, gcTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false })
   const data = !query.error && !query.isFetching ? query.data : undefined
-  return <section aria-label="Engine profile references">
-    <p className="muted">Current profiles that name this engine. Disabled clients and profiles are included. Manual scans and accepted routing snapshots are not listed here.</p>
-    {query.isFetching && <p role="status">Reading profile references…</p>}
+  return <section aria-label={t("Engine profile references")}>
+    <p className="muted">{t("Current profiles that name this engine. Disabled clients and profiles are included. Manual scans and accepted routing snapshots are not listed here.")}</p>
+    {query.isFetching && <p role="status">{t("Reading profile references…")}</p>}
     {query.error && <p role="alert" className="error"><ErrorMessage message={query.error.message} /></p>}
-    {data && <><p className="muted">Read <Timestamp value={new Date(data.observed_at * 1000).toISOString()} />. Each page is a separate current read.</p>
-      {!data.profiles.length && <p>No current profile references on this page. This does not prove the engine is unused by scans.</p>}
+    {data && <><p className="muted">{t("Read")} <Timestamp value={new Date(data.observed_at * 1000).toISOString()} />{t(". Each page is a separate current read.")}</p>
+      {!data.profiles.length && <p>{t("No current profile references on this page. This does not prove the engine is unused by scans.")}</p>}
       <ul className="engine-usage-list">{data.profiles.map(profile => <li key={profile.profile_id}>
         <Link to={`/service-clients/${profile.client_id}/overview?profile_id=${profile.profile_id}`}>{profile.client_name} / {profile.profile_name}</Link>
-        <p className="muted">{profile.is_default ? 'Default profile' : 'Named profile'}{!profile.client_enabled && ' · client disabled'}{!profile.profile_enabled && ' · profile disabled'}{profile.names_truncated && ' · names shortened'}</p>
+        <p className="muted">{profile.is_default ? t("Default profile") : t("Named profile")}{!profile.client_enabled && t(" · client disabled")}{!profile.profile_enabled && t(" · profile disabled")}{profile.names_truncated && t(" · names shortened")}</p>
       </li>)}</ul></>}
-    <div className="report-actions"><Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh references</Button>
-      <Button variant="secondary" disabled={!after || query.isFetching} onClick={() => setAfter(null)}>First references</Button>
-      <Button variant="secondary" disabled={!data?.next_after || query.isFetching} onClick={() => setAfter(data!.next_after)}>Next references</Button></div>
+    <div className="report-actions"><Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("Refresh references")}</Button>
+      <Button variant="secondary" disabled={!after || query.isFetching} onClick={() => setAfter(null)}>{t("First references")}</Button>
+      <Button variant="secondary" disabled={!data?.next_after || query.isFetching} onClick={() => setAfter(data!.next_after)}>{t("Next references")}</Button></div>
   </section>
 }
 
 export function EngineUsageDisclosure({ instanceId }: { instanceId: number }) {
   const [open, setOpen] = useState(false)
   return <details className="rule-preview" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Profiles using this engine</summary>{open && <EngineUsage instanceId={instanceId} />}
+    <summary>{t("Profiles using this engine")}</summary>{open && <EngineUsage instanceId={instanceId} />}
   </details>
 }

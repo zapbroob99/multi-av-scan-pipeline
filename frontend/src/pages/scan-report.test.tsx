@@ -28,6 +28,22 @@ function mount(report = payload, path = '/scans/42', automation = false, admin =
 }
 
 describe('Scan report', () => {
+  it('renders Turkish policy decisions while preserving filenames, notes and raw evidence', async () => {
+    localStorage.setItem('masp-console-language', 'tr')
+    try {
+      mount({ ...payload, filename: 'Manual scans.txt', note: 'Do not translate this note',
+        decision: { ...payload.decision!, label: 'Block', action: 'block',
+          reason: 'One or more required engines did not complete.',
+          reasons: ['One or more required engines did not complete.'] } })
+      await screen.findByRole('heading', { name: 'Engelle' })
+      expect(screen.getByRole('heading', { name: 'Manual scans.txt' })).toBeInTheDocument()
+      expect(screen.getByText('Do not translate this note')).toBeInTheDocument()
+      expect(screen.getAllByText('Bir veya daha fazla gerekli motor tamamlanmadı.').length).toBeGreaterThan(0)
+      await userEvent.click(screen.getByRole('button', { name: /teknik çıktısı/ }))
+      expect(await screen.findByText('<script>alert(1)</script>')).toBeInTheDocument()
+      expect(document.querySelector('.technical-panel script')).toBeNull()
+    } finally { localStorage.removeItem('masp-console-language') }
+  })
   it('lets administrators add an exception for a blocked file from the report', async () => {
     const blocked = { ...payload, source: 'icap', service_client_id: 3,
       decision: { ...payload.decision!, action: 'block', label: 'Block', policy: 'detected' } }
@@ -53,7 +69,8 @@ describe('Scan report', () => {
   })
   it('names the engine and signatures that produced each result', async () => {
     mount({ ...payload, engines: [{ ...payload.engines[0], engine_version: '1.4.2', signature_version: '27771' }] })
-    expect(await screen.findByText('Engine 1.4.2 · Signatures 27771')).toBeInTheDocument()
+    expect(await screen.findByText('1.4.2')).toBeInTheDocument()
+    expect(screen.getByText('27771')).toBeInTheDocument()
   })
   it('marks a file allowed by exception', async () => {
     mount({ ...payload, exception_id: 5, decision: { ...payload.decision!, label: 'Allow (exception)', policy: 'exception_allow' } }, '/scans/42', false, true)

@@ -28,6 +28,7 @@ from app import database as db
 from app.services.browser_db_budget import apply_read_budget
 from app.services.profile_rules import engine_eligibility
 from app.icap.activity import SETTING_PREFIX as ICAP_SETTING_PREFIX
+from app.services import icap_routes
 from app.services.deferred_storage import backend_allowed_for_client
 from app.services.health_read import ICAP_FORGOTTEN_SECONDS, ICAP_STALE_SECONDS, age_text, icap_gateways
 from app.services.intake_read import MIN_STALE_SECONDS, STALE_POLL_INTERVALS
@@ -113,8 +114,8 @@ def readiness(client_id: int, base_url: str) -> ClientReadiness:
             WHERE service_client_id = ? AND source = ? AND scan_role != 'child' ORDER BY id DESC LIMIT 1''',
             (client_id, source)).fetchone() for source in ('api', 'icap')}
         settings = {str(row['key']): str(row['value']) for row in connection.execute(
-            "SELECT key, value FROM app_settings WHERE key = ? OR key LIKE ?",
-            (LAST_CYCLE_SETTING, ICAP_SETTING_PREFIX + '%')).fetchall()}
+            "SELECT key, value FROM app_settings WHERE key IN (?, ?) OR key LIKE ?",
+            (LAST_CYCLE_SETTING, icap_routes.SETTING, ICAP_SETTING_PREFIX + '%')).fetchall()}
 
     engines: list[AssignedEngine] = []
     for row in rows[:100]:
@@ -184,17 +185,15 @@ def _api_method(active_credentials: int, last_scan) -> ConnectionMethod:
 
 def _icap_method(client_key: str, settings: dict[str, str], last_scan, now: float | None = None) -> ConnectionMethod:
     current = time.time() if now is None else now
+    managed = [route for route in icap_routes._decode(settings.get(icap_routes.SETTING))
+               if route.client_key == client_key]
     reporting_gateways = [g for g in icap_gateways({k: v for k, v in settings.items() if k.startswith(ICAP_SETTING_PREFIX)}, current)
                           if current - int(g['at']) < ICAP_FORGOTTEN_SECONDS]
-    gateways = [g for g in reporting_gateways if str(g.get('client_key', '')).lower() == client_key.lower()]
-    # A gateway reporting under another key is the usual mistake: the setting
-    # never reached the icap container, so its scans go to legacy-default.
-    others = sorted({f"port {g.get('port')} files scans under {g.get('client_key')}" for g in reporting_gateways
-                     if g not in gateways})
+    gateways = [g for g in reporting_gateways if str(g.get('client_key', '')).lower() == client_key.lower() or bool(managed)]
     bound = ReadinessCheck(key='icap_gateway', label='An ICAP gateway is bound to this client', passed=bool(gateways),
-                           detail=', '.join(f"port {g.get('port')}" for g in gateways) if gateways
-                           else f'Set MASP_ICAP_SERVICE_CLIENT_KEY={client_key} on the gateway'
-                           + (f" and restart it; the gateway on {'; '.join(others)}." if others else '.'))
+                           detail=', '.join(f"port {g.get('port')}" for g in gateways) +
+                           (f" via /{managed[0].service}" if managed else '') if gateways
+                           else f'Add a service path for {client_key} on the ICAP gateways page.')
     reporting = [g for g in gateways if current - int(g['at']) < ICAP_STALE_SECONDS]
     if reporting:
         alive_detail = 'Reported within the last minute.'
@@ -209,9 +208,11 @@ def _icap_method(client_key: str, settings: dict[str, str], last_scan, now: floa
         summary = 'A gateway answers for this client.'
     elif gateways:
         summary = 'Gateway stopped.'
+    elif managed:
+        summary = 'Service path configured; gateway not reporting.'
     else:
         summary = 'Not set up: no gateway uses this client key.'
-    return ConnectionMethod(key='icap', label='ICAP gateway', in_use=bool(gateways) or last_scan is not None,
+    return ConnectionMethod(key='icap', label='ICAP gateway', in_use=bool(gateways) or bool(managed) or last_scan is not None,
                             ready=ready, checks=[bound, alive], summary=summary + _last(last_scan))
 
 

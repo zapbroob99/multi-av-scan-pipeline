@@ -1026,6 +1026,29 @@ class BrowserApiTests(unittest.TestCase):
         self.assertTrue(db.get_service_client(managed).enabled)
         self.assertEqual(db.get_service_client(one).client_key, 'one')
 
+    def test_icap_service_routes_are_admin_managed_and_revision_fenced(self):
+        from app.services import icap_routes
+        engine = db.create_engine_instance('static_metadata', 'ICAP route engine')
+        body = dict(client_key='drive-test', display_name='Drive Test', profile_name='Default',
+                    engine_ids=[engine], credential_label='API', api_token='x' * 40, inconclusive='block')
+        status, client, _ = self.request('/service-clients', 'POST', body)
+        self.assertEqual(status, 201)
+        status, initial, _ = self.request('/icap/services')
+        self.assertEqual(status, 200)
+        route = dict(service='drive', client_key='drive-test', allowed_ips=['10.20.30.50'])
+        status, saved, _ = self.request('/icap/services', 'PUT', {'revision': initial['revision'], 'routes': [route]})
+        self.assertEqual(status, 200, saved)
+        self.assertEqual(icap_routes.resolve('drive', 'masp', 'legacy-default').client_key, 'drive-test')
+        status, readiness, _ = self.request(f"/service-clients/{client['client_id']}/readiness")
+        self.assertEqual(status, 200)
+        self.assertTrue(next(method for method in readiness['methods'] if method['key'] == 'icap')['in_use'])
+        self.assertEqual(self.request('/icap/services', 'PUT', {'revision': initial['revision'], 'routes': []})[0], 409)
+        self.assertEqual(self.request('/icap/services', 'PUT', {'revision': saved['revision'], 'routes':
+            [{**route, 'allowed_ips': []}]})[0], 422)
+        self.assertEqual(self.request('/icap/services', 'PUT', {'revision': saved['revision'], 'routes':
+            [{**route, 'service': 'masp'}]})[0], 422)
+        self.assertEqual(self.request('/icap/services', 'PUT', {'revision': saved['revision'], 'routes': []}, csrf=False)[0], 403)
+
     def test_client_creation_credentials_secrets_atomicity_and_revocation(self):
         from app.services.service_clients import hash_api_token
         engine = db.create_engine_instance('static_metadata', 'Credential engine')
@@ -3441,6 +3464,33 @@ class BrowserApiTests(unittest.TestCase):
         updated = db.get_engine_instance_by_id(instance_id)
         self.assertFalse(updated.enabled)
         self.assertEqual(updated.display_name, 'ClamAV A')
+
+    def test_yara_package_upload_access_fences_and_instance_scope(self):
+        from app.services import yara_packages
+        from tests.test_yara_packages import archive
+        root = Path(self.temp.name) / "packaged-rules"
+        other = Path(self.temp.name) / "other-rules"
+        first = db.create_engine_instance('yara', 'Package engine', config_json=json.dumps({'rules_dir': str(root)}))
+        second = db.create_engine_instance('yara', 'Other engine', config_json=json.dumps({'rules_dir': str(other)}))
+        path = f'/engines/{first}/rule-packages'
+        for method in ("GET", "POST"):
+            self.assertEqual(self.request(path, method, {}, session=False)[0], 401)
+        self.assertEqual(self.request(path, "POST", {}, csrf=False)[0], 403)
+        self.assertEqual(self.reads, 0)
+        with patch.object(yara_packages, "compile_package", return_value=root / "compiled"):
+            status, candidate, _ = self.request(path, "POST", {"archive_base64": archive()})
+            self.assertEqual(status, 200, candidate)
+            self.assertIsNone(self.request(path)[1]["current"])
+            body = {"expected_revision": "legacy", "package_id": candidate["id"]}
+            self.assertEqual(self.request(f'/engines/{second}/rule-packages/activate', "POST", body)[0], 409)
+            self.assertEqual(self.request(path + '/activate', "POST", body)[0], 200)
+            self.assertEqual(self.request(path + '/activate', "POST", body)[0], 409)
+            self.assertEqual(self.request(path)[1]["current"]["id"], candidate["id"])
+            with db.connect() as connection:
+                connection.execute("UPDATE users SET role = 'analyst' WHERE id = ?", (self.user_id,))
+            self.assertEqual(self.request(path)[0], 403)
+            self.assertEqual(self.request(path, "POST", {})[0], 403)
+            self.assertEqual(self.reads, 0)
 
     def test_rule_lifecycle_uses_existing_yara_instance(self):
         rules_dir = Path(self.temp.name).resolve() / 'rules'

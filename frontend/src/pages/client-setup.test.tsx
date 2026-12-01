@@ -53,7 +53,7 @@ describe('Connect a client', () => {
     await screen.findByText(/Drive Gateway/)
     expect(fetcher).toHaveBeenCalledWith('/api/ui/v1/service-clients/3/readiness', expect.anything())
     expect(screen.getByText('POST http://masp.local/api/v1/scans')).toBeInTheDocument()
-    expect(screen.getByText('MASP_ICAP_SERVICE_CLIENT_KEY=drive-gateway')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Add a service path for drive-gateway/ })).toHaveAttribute('href', '/integrations/gateways')
     expect(screen.getByText('Authorization: Bearer <api token>')).toBeInTheDocument()
     expect(screen.getByText(/Ready through REST API\. This does not prove the other system can reach MASP/)).toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: 'REST API connection' })).toHaveTextContent('Configured')

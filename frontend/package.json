@@ -16,7 +16,8 @@
     "contracts:check": "python ../tools/export_browser_openapi.py --check && node tools/contracts/generate.mjs --check",
     "contracts:types:check": "node tools/contracts/generate.mjs --check",
     "contracts:test": "node --test tools/contracts/generate.test.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "i18n:check": "node tools/check-translations.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.0",

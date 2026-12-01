@@ -1,3 +1,4 @@
+import { t } from './lib/i18n'
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -7,6 +8,7 @@ import { ApiError, request } from './lib/api'
 import { locationTrail } from './lib/navigation'
 import { Button } from './components/ui/button'
 import { ThemeToggle } from './components/theme-toggle'
+import { LanguageSelect } from './components/language-select'
 import { BrandMark } from './components/brand-mark'
 import { WorkspaceNavigation, AreaNavigation } from './components/workspace-navigation'
 import { ErrorMessage } from './components/error-message'
@@ -118,49 +120,49 @@ function App() {
   // Not being signed in is the reason this form is shown, not an error to report.
   const sessionError = session.error && !(session.error instanceof ApiError && session.error.status === 401) ? session.error.message : ''
   const aside = <aside className="login-aside">
-    <div><span className="brand"><BrandMark size={30} /><span>MASP<small>Scan orchestration</small></span></span>
-      <h2>Multi-engine malware scanning on your own infrastructure.</h2></div>
-    <footer>Authorized personnel only. Activity is recorded.</footer>
+    <div><span className="brand"><BrandMark size={30} /><span>MASP<small>{t("Scan orchestration")}</small></span></span>
+      <h2>{t("Multi-engine malware scanning on your own infrastructure.")}</h2></div>
+    <footer>{t("Authorized personnel only. Activity is recorded.")}</footer>
   </aside>
-  if (session.isPending) return <main className="login-shell">{aside}<div className="login-main"><ThemeToggle className="login-theme-toggle" /><p role="status">Connecting to MASP…</p></div></main>
+  if (session.isPending) return <main className="login-shell">{aside}<div className="login-main"><ThemeToggle className="login-theme-toggle" /><p role="status">{t("Connecting to MASP…")}</p></div></main>
   // The form lives on the rail; the area to its right is the scene alone.
   if (!session.data) return <main className="login-shell login-shell-scene"><aside className="login-aside login-aside-form">
-    <div><div className="login-aside-header"><span className="brand"><BrandMark size={30} /><span>MASP<small>Scan orchestration</small></span></span>
-      <ThemeToggle /></div>
-      <h2>Multi-engine malware scanning on your own infrastructure.</h2></div>
+    <div><div className="login-aside-header"><span className="brand"><BrandMark size={30} /><span>MASP<small>{t("Scan orchestration")}</small></span></span>
+      <div className="login-header-actions"><LanguageSelect /><ThemeToggle /></div></div>
+      <h2>{t("Multi-engine malware scanning on your own infrastructure.")}</h2></div>
     <form className="login-card" onSubmit={login}>
       <BrandMark size={48} label="MASP" />
-      <h1>Sign in to MASP</h1><p className="muted">Use your MASP account{loginOptions.data?.directory_login_enabled ? ' or your directory credentials' : ''}.</p>
+      <h1>{t("Sign in to MASP")}</h1><p className="muted">{t("Use your MASP account")}{loginOptions.data?.directory_login_enabled ? t(" or your directory credentials") : ''}.</p>
       {notice && <p role="status" className="callout">{notice}</p>}
-      <label>Username<input name="username" autoComplete="username" required autoFocus /></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+      <label>{t("Username")}<input name="username" autoComplete="username" required autoFocus /></label>
+      <label>{t("Password")}<input name="password" type="password" autoComplete="current-password" required /></label>
       {(error || sessionError) && <p role="alert" className="error"><ErrorMessage message={error || sessionError} /></p>}
-      <Button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</Button>
+      <Button disabled={busy}>{busy ? t("Signing in…") : t("Sign in")}</Button>
     </form>
-    <footer>Authorized personnel only. Activity is recorded.</footer>
+    <footer>{t("Authorized personnel only. Activity is recorded.")}</footer>
   </aside><div className="login-main login-main-scene"><Suspense fallback={null}><LoginScene /></Suspense></div></main>
   const [section, title] = locationTrail(location.pathname)
-  return <div className="app-shell"><a className="skip-link" href="#workspace-content">Skip to content</a><aside className="sidebar">
-    <Link className="brand" to="/dashboard"><BrandMark size={28} /><span>MASP<small>Scan orchestration</small></span></Link>
+  return <div className="app-shell"><a className="skip-link" href="#workspace-content">{t("Skip to content")}</a><aside className="sidebar">
+    <Link className="brand" to="/dashboard"><BrandMark size={28} /><span>MASP<small>{t("Scan orchestration")}</small></span></Link>
     <WorkspaceNavigation admin={session.data.user.role === 'admin'} />
   </aside><main className="workspace"><header className="topbar">
-    <ol className="breadcrumb" aria-label="Location"><li>MASP</li><li>{section}</li><li>{title}</li></ol>
-    <div className="topbar-status"><span className="offline-label">SELF-HOSTED</span>
+    <ol className="breadcrumb" aria-label={t("Location")}><li>MASP</li><li>{t(section)}</li><li>{t(title)}</li></ol>
+    <div className="topbar-status"><span className="offline-label">{t("SELF-HOSTED")}</span>
       <NotificationBell admin={session.data.user.role === 'admin'} csrf={session.data.csrf_token} />
       <span className="topbar-divider" aria-hidden="true" />
       <div className="topbar-user"><span className="user-avatar" aria-hidden="true">{initials(session.data.user.username)}</span>
-        <span className="user-identity"><strong>{session.data.user.username}</strong><small>{session.data.user.role}</small></span>
-        <ThemeToggle /><Button variant="secondary" disabled={busy} onClick={logout} aria-label="Sign out" title="Sign out"><LogOut size={16} /></Button></div></div>
+        <span className="user-identity"><strong>{session.data.user.username}</strong><small>{t(session.data.user.role)}</small></span>
+        <LanguageSelect /><ThemeToggle /><Button variant="secondary" disabled={busy} onClick={logout} aria-label={t("Sign out")} title={t("Sign out")}><LogOut size={16} /></Button></div></div>
   </header>
     {error && <p role="alert" className="error"><ErrorMessage message={error} /></p>}
       <AreaNavigation admin={session.data.user.role === 'admin'} />
-      <div id="workspace-content" tabIndex={-1}><Suspense fallback={<p role="status">Loading page…</p>}><Routes>
+      <div id="workspace-content" tabIndex={-1}><Suspense fallback={<p role="status">{t("Loading page…")}</p>}><Routes>
         <Route path="/account" element={<Account session={session.data} onPasswordChanged={() => {
-          clearPrivateQueries(); client.setQueryData(['session'], null); setError(''); setNotice('Password updated. All your sessions were signed out. Sign in with your new password.')
+          clearPrivateQueries(); client.setQueryData(['session'], null); setError(''); setNotice(t("Password updated. All your sessions were signed out. Sign in with your new password."))
         }} />} />
-        <Route path="/users" element={session.data.user.role === 'admin' ? <Users session={session.data} /> : <section className="empty"><h1>Administrator access required</h1></section>} />
+        <Route path="/users" element={session.data.user.role === 'admin' ? <Users session={session.data} /> : <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/about" element={<About session={session.data} />} />
-        <Route path="/audit" element={session.data.user.role === 'admin' ? <Audit /> : <section className="empty"><h1>Administrator access required</h1></section>} />
+        <Route path="/audit" element={session.data.user.role === 'admin' ? <Audit /> : <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/dashboard" element={<Dashboard session={session.data} />} />
         <Route path="/scans/new" element={<NewScan session={session.data} />} />
         <Route path="/api-ledger/scans/:scanId" element={<Report key={location.pathname} automation session={session.data} />} />
@@ -178,8 +180,8 @@ function App() {
           <Route path="/storage" element={<Storage session={session.data} />} />
           <Route path="/storage/findings" element={<StorageFindings />} />
         </Route>
-        <Route path="/storage/locations/new" element={session.data.user.role === 'admin' ? <StorageLocationForm key={location.pathname} session={session.data} /> : <section className="page"><h1>Administrator access required</h1></section>} />
-        <Route path="/storage/locations/:locationId/edit" element={session.data.user.role === 'admin' ? <StorageLocationForm key={location.pathname} session={session.data} /> : <section className="page"><h1>Administrator access required</h1></section>} />
+        <Route path="/storage/locations/new" element={session.data.user.role === 'admin' ? <StorageLocationForm key={location.pathname} session={session.data} /> : <section className="page"><h1>{t("Administrator access required")}</h1></section>} />
+        <Route path="/storage/locations/:locationId/edit" element={session.data.user.role === 'admin' ? <StorageLocationForm key={location.pathname} session={session.data} /> : <section className="page"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/storage/locations/:locationId" element={<StorageLocation key={location.pathname} session={session.data} />} />
         <Route path="/scans/:scanId" element={<Report session={session.data} />} />
         <Route path="/scans/:scanId/results/:resultId" element={<EngineOutput />} />
@@ -189,27 +191,27 @@ function App() {
         <Route path="/api-ledger/scans/:scanId/children" element={<ArchiveChildren key={location.pathname} automation />} />
         <Route path="/scans/:scanId/children" element={<ArchiveChildren />} />
         <Route path="/batches/:batchId" element={<BatchOverview />} />
-        <Route path="/service-clients/new" element={session.data.user.role === 'admin' ? <ClientCredentials key={location.pathname} create session={session.data} /> : <section className="empty"><h1>Administrator access required</h1></section>} />
-        <Route path="/service-clients/:clientId/credentials" element={session.data.user.role === 'admin' ? <ClientCredentials key={location.pathname} session={session.data} /> : <section className="empty"><h1>Administrator access required</h1></section>} />
-        <Route path="/service-clients/:clientId/overview" element={session.data.user.role === 'admin' ? <ClientOverview key={location.pathname} session={session.data} /> : <section className="page"><h1>Administrator access required</h1></section>} />
+        <Route path="/service-clients/new" element={session.data.user.role === 'admin' ? <ClientCredentials key={location.pathname} create session={session.data} /> : <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
+        <Route path="/service-clients/:clientId/credentials" element={session.data.user.role === 'admin' ? <ClientCredentials key={location.pathname} session={session.data} /> : <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
+        <Route path="/service-clients/:clientId/overview" element={session.data.user.role === 'admin' ? <ClientOverview key={location.pathname} session={session.data} /> : <section className="page"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/service-clients/:clientId/setup" element={session.data.user.role === 'admin' ? <ClientSetup key={location.pathname} /> :
-          <section className="empty"><h1>Administrator access required</h1></section>} />
+          <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/service-clients/:clientId/profiles" element={session.data.user.role === 'admin' ? <ClientAreaRedirect kind="profiles" /> :
-          <section className="empty"><h1>Administrator access required</h1></section>} />
+          <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/service-clients/:clientId/storage" element={session.data.user.role === 'admin' ? <ClientAreaRedirect kind="storage" /> :
-          <section className="empty"><h1>Administrator access required</h1></section>} />
+          <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/service-clients" element={session.data.user.role === 'admin' ? <ServiceClients session={session.data} /> :
-          <section className="empty"><h1>Administrator access required</h1></section>} />
-        <Route path="/configuration" element={session.data.user.role === 'admin' ? <Configuration /> : <section className="empty"><h1>Administrator access required</h1></section>} />
-        <Route path="/administration/connections" element={session.data.user.role === 'admin' ? <ConnectionSettings session={session.data} /> : <section className="empty"><h1>Administrator access required</h1></section>} />
+          <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
+        <Route path="/configuration" element={session.data.user.role === 'admin' ? <Configuration /> : <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
+        <Route path="/administration/connections" element={session.data.user.role === 'admin' ? <ConnectionSettings session={session.data} /> : <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
         <Route path="/scan-policy" element={session.data.user.role === 'admin' ? <ScanPolicy session={session.data} area="limits" /> :
-          <section className="empty"><h1>Administrator access required</h1></section>} />
-        <Route element={session.data.user.role === 'admin' ? <Outlet /> : <section className="empty"><h1>Administrator access required</h1><p>Your session does not have system-management permissions.</p></section>}>
+          <section className="empty"><h1>{t("Administrator access required")}</h1></section>} />
+        <Route element={session.data.user.role === 'admin' ? <Outlet /> : <section className="empty"><h1>{t("Administrator access required")}</h1><p>{t("Your session does not have system-management permissions.")}</p></section>}>
           <Route path="/system/pools" element={<WorkerPools session={session.data} />} />
           <Route path="/system/runtime" element={<Runtime />} />
           <Route path="/system/intake" element={<Navigate to="/storage/intake" replace />} />
           <Route path="/storage/intake" element={<Intake session={session.data} />} />
-          <Route path="/system/delivery" element={<section className="page"><h1>Connection and delivery monitoring</h1><p>These tasks now have dedicated workspaces.</p><div className="report-actions"><Link to="/integrations/gateways">ICAP gateways</Link><Link to="/administration/notifications">Notifications</Link></div></section>} />
+          <Route path="/system/delivery" element={<section className="page"><h1>{t("Connection and delivery monitoring")}</h1><p>{t("These tasks now have dedicated workspaces.")}</p><div className="report-actions"><Link to="/integrations/gateways">{t("ICAP gateways")}</Link><Link to="/administration/notifications">{t("Notifications")}</Link></div></section>} />
           <Route path="/integrations/gateways" element={<Delivery session={session.data} section="gateways" />} />
           <Route path="/administration/notifications" element={<Notifications session={session.data} />} />
           <Route path="/storage/access" element={<ClientScope key={location.pathname} kind="storage" session={session.data} />} />

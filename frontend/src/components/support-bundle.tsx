@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
@@ -20,17 +21,17 @@ export function SupportBundleButton({ session }: { session: Session }) {
       setOpen(false)
     } })
   return <>
-    <Button variant="secondary" onClick={() => { bundle.reset(); setOpen(true) }}><Download size={14} aria-hidden="true" />Support bundle</Button>
-    <Dialog open={open} onOpenChange={value => { if (!bundle.isPending) setOpen(value) }} title="Download a support bundle?"
-      description="One JSON file with versions, the health report, configuration, worker and engine state, recent engine errors and recent administrative actions.">
+    <Button variant="secondary" onClick={() => { bundle.reset(); setOpen(true) }}><Download size={14} aria-hidden="true" />{t("Support bundle")}</Button>
+    <Dialog open={open} onOpenChange={value => { if (!bundle.isPending) setOpen(value) }} title={t("Download a support bundle?")}
+      description={t("One JSON file with versions, the health report, configuration, worker and engine state, recent engine errors and recent administrative actions.")}>
       <ul className="bundle-contents">
-        <li><strong>Left out:</strong> passwords, tokens and keys; sample content, filenames and hashes; console users' addresses.</li>
-        <li><strong>Included:</strong> configuration values such as host names, paths and IP allowlists. Review the file before sharing it outside your institution.</li>
-        <li>The download is recorded in the audit trail.</li>
+        <li><strong>{t("Left out:")}</strong> {t("passwords, tokens and keys; sample content, filenames and hashes; console users' addresses.")}</li>
+        <li><strong>{t("Included:")}</strong> {t("configuration values such as host names, paths and IP allowlists. Review the file before sharing it outside your institution.")}</li>
+        <li>{t("The download is recorded in the audit trail.")}</li>
       </ul>
       {bundle.error && <p role="alert" className="error"><ErrorMessage message={bundle.error.message || ''} /></p>}
-      <div className="dialog-actions"><Button variant="secondary" disabled={bundle.isPending} onClick={() => setOpen(false)}>Cancel</Button>
-        <Button disabled={bundle.isPending} onClick={() => bundle.mutate()}>{bundle.isPending ? 'Preparing…' : 'Download'}</Button></div>
+      <div className="dialog-actions"><Button variant="secondary" disabled={bundle.isPending} onClick={() => setOpen(false)}>{t("Cancel")}</Button>
+        <Button disabled={bundle.isPending} onClick={() => bundle.mutate()}>{bundle.isPending ? t("Preparing…") : t("Download")}</Button></div>
     </Dialog>
   </>
 }

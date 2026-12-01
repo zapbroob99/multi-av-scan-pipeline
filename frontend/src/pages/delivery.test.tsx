@@ -65,7 +65,7 @@ describe('ICAP and SIEM', () => {
     expect(within(bound).getByRole('link', { name: /Storage gateway/ })).toHaveAttribute('href', '/service-clients/7/setup')
     expect(within(bound).queryByRole('alert')).not.toBeInTheDocument()
     const legacy = screen.getByRole('article', { name: 'ICAP gateway legacy-default' })
-    expect(within(legacy).getByText(/filed under the compatibility/)).toBeInTheDocument()
+    expect(within(legacy).getByText(/uses\s+the compatibility client/)).toBeInTheDocument()
     expect(within(legacy).getByRole('link', { name: /Legacy API \/ ICAP/ })).toHaveAttribute('href', '/service-clients/1/setup')
     const broken = screen.getByRole('article', { name: 'ICAP gateway typo' })
     expect(within(broken).getByRole('alert')).toHaveTextContent('No service client has the key typo. Every request through this gateway fails, so every upload is blocked.')

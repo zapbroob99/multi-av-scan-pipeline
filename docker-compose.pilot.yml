@@ -34,6 +34,7 @@ x-masp-service: &masp-service
       max-file: ${MASP_LOG_MAX_FILES:-5}
 
 x-common-env: &common-env
+  MASP_ICAP_SERVICE_NAME: ${MASP_ICAP_SERVICE_NAME:-masp}
   # Shown on the About screen (registry host stripped).
   MASP_RELEASE: ${MASP_IMAGE:-}
   MASP_DATABASE_URL: postgresql://masp:${MASP_POSTGRES_PASSWORD:?set MASP_POSTGRES_PASSWORD}@postgres:5432/masp

@@ -1,3 +1,4 @@
+import { t, numberLocale } from '../lib/i18n'
 import { ErrorMessage } from '../components/error-message'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -14,10 +15,10 @@ type Draft = components['schemas']['ExceptionCreate']
 
 const SHA256 = /^[0-9a-f]{64}$/
 const STATES = ['active', 'expired', 'revoked', 'all'] as const
-const STATE_LABELS: Record<string, string> = { active: 'Active', expired: 'Expired', revoked: 'Revoked' }
+const STATE_LABELS: Record<string, string> = { active: t("Active"), expired: t("Expired"), revoked: t("Revoked") }
 
 function scopeLabel(item: Pick<Item, 'client_id' | 'client_name'>) {
-  return item.client_id === null ? 'All clients and manual scans' : `#${item.client_id} ${item.client_name || 'Name unavailable'}`
+  return item.client_id === null ? t("All clients and manual scans") : `#${item.client_id} ${item.client_name || t("Name unavailable")}`
 }
 
 export default function Exceptions({ session }: { session: Session }) {
@@ -46,14 +47,14 @@ export default function Exceptions({ session }: { session: Session }) {
   function refresh() { void queryClient.invalidateQueries({ queryKey: ['exceptions'] }) }
   function clientName(id: string) {
     const choice = clients.data?.items.find(row => String(row.id) === id)
-    return choice ? `#${choice.id} ${choice.display_name}` : `Client #${id}`
+    return choice ? `#${choice.id} ${choice.display_name}` : t("Client #{0}", id)
   }
   function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(''); setNotice('')
     const digest = sha256.trim().toLowerCase()
-    if (!SHA256.test(digest)) { setError("Enter the file's full SHA-256 (64 hexadecimal characters)."); return }
-    if (!reason.trim()) { setError('A reason is required.'); return }
+    if (!SHA256.test(digest)) { setError(t("Enter the file's full SHA-256 (64 hexadecimal characters).")); return }
+    if (!reason.trim()) { setError(t("A reason is required.")); return }
     setReview({ sha256: digest, reason: reason.trim(), service_client_id: client ? Number(client) : null,
       expires_in_days: expiry ? Number(expiry) : null })
   }
@@ -63,12 +64,12 @@ export default function Exceptions({ session }: { session: Session }) {
     try {
       // No automatic retry: an uncertain outcome is resolved by reading the list again.
       const created = await request('/api/ui/v1/exceptions', 'post', { csrf: session.csrf_token, body: review })
-      setNotice(`Exception #${created.id} added. The file is allowed the next time it is sent; earlier scans keep their decisions.`)
+      setNotice(t("Exception #{0} added. The file is allowed the next time it is sent; earlier scans keep their decisions.", created.id))
       setSha256(''); setReason(''); setExpiry(''); setClient('')
       if (params.get('add') || params.get('client')) {
         const next = new URLSearchParams(params); next.delete('add'); next.delete('client'); setParams(next)
       }
-    } catch (e) { setError(`${(e as Error).message} Refresh the list to see what was stored.`) }
+    } catch (e) { setError(t("{0} Refresh the list to see what was stored.", (e as Error).message)) }
     finally { setBusy(false); setReview(null); refresh() }
   }
   async function revoke() {
@@ -76,7 +77,7 @@ export default function Exceptions({ session }: { session: Session }) {
     setBusy(true); setError(''); setNotice('')
     try {
       await request('/api/ui/v1/exceptions/{exception_id}/revoke', 'post', { params: { exception_id: revocation.id }, csrf: session.csrf_token })
-      setNotice(`Exception #${revocation.id} revoked. The file is judged normally the next time it is sent.`)
+      setNotice(t("Exception #{0} revoked. The file is judged normally the next time it is sent.", revocation.id))
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false); setRevocation(null); refresh() }
   }
@@ -95,82 +96,78 @@ export default function Exceptions({ session }: { session: Session }) {
   }
 
   return <section className="page management-page">
-    <div className="page-heading"><div><p className="eyebrow">ENGINES</p><h1>Exceptions</h1>
-      <p className="muted">Let one exact file through after you have confirmed it is harmless.</p></div>
-      <Button variant="secondary" disabled={items.isFetching} onClick={refresh}>Refresh list</Button></div>
-    <p className="callout">An exception names a file by its SHA-256 and allows it whatever found it: an engine detection, a profile rule
-      or an archive check. Engines still run and their results are kept as evidence, but the decision is "Allow (exception)" and no
-      detection alert or SIEM event is raised. It applies to files sent after it is added; earlier scans keep their decisions.
-      A client's own exception is used before one for all clients. Files inside an archive need their own exception.
-      The hash list's allowlist is different: it is informational and never allows a file.</p>
+    <div className="page-heading"><div><p className="eyebrow">{t("ENGINES")}</p><h1>{t("Exceptions")}</h1>
+      <p className="muted">{t("Let one exact file through after you have confirmed it is harmless.")}</p></div>
+      <Button variant="secondary" disabled={items.isFetching} onClick={refresh}>{t("Refresh list")}</Button></div>
+    <p className="callout">{t("An exception names a file by its SHA-256 and allows it whatever found it: an engine detection, a profile rule or an archive check. Engines still run and their results are kept as evidence, but the decision is \"Allow (exception)\" and no detection alert or SIEM event is raised. It applies to files sent after it is added; earlier scans keep their decisions. A client's own exception is used before one for all clients. Files inside an archive need their own exception. The hash list's allowlist is different: it is informational and never allows a file.")}</p>
 
-    <form onSubmit={prepare} className="submission-card" aria-label="Add an exception">
-      <h2>Add an exception</h2>
+    <form onSubmit={prepare} className="submission-card" aria-label={t("Add an exception")}>
+      <h2>{t("Add an exception")}</h2>
       <label>SHA-256<input value={sha256} maxLength={128} spellCheck={false} autoComplete="off" onChange={e => setSha256(e.target.value)} /></label>
-      <label>Applies to<select value={client} onChange={e => setClient(e.target.value)} disabled={!clients.data && !clients.error}>
-        <option value="">All clients and manual scans</option>
+      <label>{t("Applies to")}<select value={client} onChange={e => setClient(e.target.value)} disabled={!clients.data && !clients.error}>
+        <option value="">{t("All clients and manual scans")}</option>
         {clients.data?.items.map(choice => <option key={choice.id} value={choice.id}>{choice.display_name} ({choice.client_key}) · #{choice.id}</option>)}
-        {client && !clients.data?.items.some(choice => String(choice.id) === client) && <option value={client}>Client #{client}</option>}
+        {client && !clients.data?.items.some(choice => String(choice.id) === client) && <option value={client}>{t("Client #")}{client}</option>}
       </select></label>
-      <label>Reason<input value={reason} maxLength={500} required onChange={e => setReason(e.target.value)} aria-describedby="exception-reason-help" /></label>
-      <p id="exception-reason-help" className="muted">Why this file is harmless, for example the ticket or the vendor confirmation. Shown on every scan it allows.</p>
-      <label>Expires<select value={expiry} onChange={e => setExpiry(e.target.value)}>
-        {EXPIRY.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <Button type="submit" disabled={busy}>Review exception</Button>
+      <label>{t("Reason")}<input value={reason} maxLength={500} required onChange={e => setReason(e.target.value)} aria-describedby="exception-reason-help" /></label>
+      <p id="exception-reason-help" className="muted">{t("Why this file is harmless, for example the ticket or the vendor confirmation. Shown on every scan it allows.")}</p>
+      <label>{t("Expires")}<select value={expiry} onChange={e => setExpiry(e.target.value)}>
+        {EXPIRY.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}</select></label>
+      <Button type="submit" disabled={busy}>{t("Review exception")}</Button>
     </form>
 
     {error && <p role="alert" className="error hash-value"><ErrorMessage message={error} /></p>}
-    {notice && <p className="notice" role="status">{notice}</p>}
+    {notice && <p className="notice" role="status">{t(notice)}</p>}
 
-    <form key={params.toString()} onSubmit={filter} className="submission-card" aria-label="Exception filters"><fieldset className="history-filters">
-      <label>SHA-256 or reason<input name="q" maxLength={200} defaultValue={params.get('q') || ''} /></label>
-      <label>State<select name="state" defaultValue={params.get('state') || 'active'}>
-        {STATES.map(state => <option key={state} value={state}>{state === 'all' ? 'All' : STATE_LABELS[state]}</option>)}</select></label>
-      <Button type="submit" disabled={items.isFetching}>Apply filters</Button>
-      <Button type="button" variant="secondary" onClick={() => setParams({})}>Reset filters</Button>
+    <form key={params.toString()} onSubmit={filter} className="submission-card" aria-label={t("Exception filters")}><fieldset className="history-filters">
+      <label>{t("SHA-256 or reason")}<input name="q" maxLength={200} defaultValue={params.get('q') || ''} /></label>
+      <label>{t("State")}<select name="state" defaultValue={params.get('state') || 'active'}>
+        {STATES.map(state => <option key={state} value={state}>{state === 'all' ? t("All") : STATE_LABELS[state]}</option>)}</select></label>
+      <Button type="submit" disabled={items.isFetching}>{t("Apply filters")}</Button>
+      <Button type="button" variant="secondary" onClick={() => setParams({})}>{t("Reset filters")}</Button>
     </fieldset></form>
 
-    {items.isPending && <p role="status">Loading exceptions…</p>}
+    {items.isPending && <p role="status">{t("Loading exceptions…")}</p>}
     {items.error && <p role="alert" className="error"><ErrorMessage message={items.error.message || ''} /></p>}
     {!items.error && items.data && <>
-      {!items.data.items.length && <p className="empty">No exceptions match these filters.</p>}
-      {items.data.items.length > 0 && <div className="history-table-wrap" role="region" aria-label="Exceptions" tabIndex={0}>
+      {!items.data.items.length && <p className="empty">{t("No exceptions match these filters.")}</p>}
+      {items.data.items.length > 0 && <div className="history-table-wrap" role="region" aria-label={t("Exceptions")} tabIndex={0}>
         <table className="history-table compact-table"><thead><tr>
-          <th scope="col">SHA-256</th><th scope="col">Applies to</th><th scope="col">Reason</th><th scope="col">Added</th>
-          <th scope="col">Expires</th><th scope="col">State</th><th scope="col">Files allowed</th><th scope="col">Revoke</th>
+          <th scope="col">SHA-256</th><th scope="col">{t("Applies to")}</th><th scope="col">{t("Reason")}</th><th scope="col">{t("Added")}</th>
+          <th scope="col">{t("Expires")}</th><th scope="col">{t("State")}</th><th scope="col">{t("Files allowed")}</th><th scope="col">{t("Revoke")}</th>
         </tr></thead><tbody>
         {items.data.items.map(item => <tr key={item.id}>
           <td><small className="muted">#{item.id}</small> <code>{item.sha256}</code></td>
           <td className="cell-name">{scopeLabel(item)}</td>
           <td className="cell-name" title={item.reason}>{item.reason}</td>
           <td><small><Timestamp value={item.created_at} /></small><small>{item.created_by}</small></td>
-          <td>{item.expires_at === null ? <span className="muted">Never</span> : <small><Timestamp value={item.expires_at} /></small>}</td>
-          <td>{STATE_LABELS[item.state] || item.state}{item.revoked_at !== null && <small>{item.revoked_by || 'Unknown'}, <Timestamp value={item.revoked_at} /></small>}</td>
-          <td>{item.uses > 0 ? <Link to={`/api-ledger?q=${item.sha256}`}>{item.uses.toLocaleString()}</Link> : '0'}</td>
-          <td className="cell-actions">{item.state === 'active' && <Button variant="destructive" disabled={busy} aria-label={`Revoke exception ${item.id}`}
-            onClick={() => { setNotice(''); setRevocation(item) }}>Revoke</Button>}</td>
+          <td>{item.expires_at === null ? <span className="muted">{t("Never")}</span> : <small><Timestamp value={item.expires_at} /></small>}</td>
+          <td>{STATE_LABELS[item.state] || item.state}{item.revoked_at !== null && <small>{item.revoked_by || t("Unknown")}, <Timestamp value={item.revoked_at} /></small>}</td>
+          <td>{item.uses > 0 ? <Link to={`/api-ledger?q=${item.sha256}`}>{item.uses.toLocaleString(numberLocale())}</Link> : '0'}</td>
+          <td className="cell-actions">{item.state === 'active' && <Button variant="destructive" disabled={busy} aria-label={t("Revoke exception {0}", item.id)}
+            onClick={() => { setNotice(''); setRevocation(item) }}>{t("Revoke")}</Button>}</td>
         </tr>)}</tbody></table></div>}
       {Boolean(params.get('before') || items.data.next_before) && <div className="history-pagination">
-        <Button variant="secondary" disabled={items.isFetching || !params.get('before')} onClick={() => paginate()}>Newest exceptions</Button>
-        <Button variant="secondary" disabled={items.isFetching || !items.data.next_before} onClick={() => paginate(items.data!.next_before!)}>Older exceptions</Button></div>}
+        <Button variant="secondary" disabled={items.isFetching || !params.get('before')} onClick={() => paginate()}>{t("Newest exceptions")}</Button>
+        <Button variant="secondary" disabled={items.isFetching || !items.data.next_before} onClick={() => paginate(items.data!.next_before!)}>{t("Older exceptions")}</Button></div>}
     </>}
 
     <Dialog open={review !== null} locked={busy} onOpenChange={open => { if (!open && !busy) setReview(null) }}
-      title="Allow this file by exception?"
-      description="Every later copy of this exact file is allowed for the scope below, even when an engine detects it. No detection alert is raised for it.">
+      title={t("Allow this file by exception?")}
+      description={t("Every later copy of this exact file is allowed for the scope below, even when an engine detects it. No detection alert is raised for it.")}>
       <p><code className="hash-value">{review?.sha256}</code></p>
-      <p>Applies to: {review?.service_client_id ? clientName(String(review.service_client_id)) : 'All clients and manual scans'}</p>
-      <p>Expires: {EXPIRY.find(([value]) => value === String(review?.expires_in_days ?? ''))?.[1]}</p>
-      <p>Reason: {review?.reason}</p>
-      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setReview(null)}>Cancel</Button>
-        <Button disabled={busy} onClick={() => { void add() }}>{busy ? 'Adding…' : 'Confirm exception'}</Button></div>
+      <p>{t("Applies to:")} {review?.service_client_id ? clientName(String(review.service_client_id)) : t("All clients and manual scans")}</p>
+      <p>{t("Expires:")} {EXPIRY.find(([value]) => value === String(review?.expires_in_days ?? ''))?.[1]}</p>
+      <p>{t("Reason:")} {review?.reason}</p>
+      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setReview(null)}>{t("Cancel")}</Button>
+        <Button disabled={busy} onClick={() => { void add() }}>{busy ? t("Adding…") : t("Confirm exception")}</Button></div>
     </Dialog>
     <Dialog open={revocation !== null} locked={busy} onOpenChange={open => { if (!open && !busy) setRevocation(null) }}
-      title="Revoke this exception?" description="The file is judged normally the next time it is sent. Scans it already allowed keep their decisions.">
+      title={t("Revoke this exception?")} description={t("The file is judged normally the next time it is sent. Scans it already allowed keep their decisions.")}>
       <p><code className="hash-value">{revocation?.sha256}</code></p>
       <p>{revocation ? scopeLabel(revocation) : ''} · {revocation?.reason}</p>
-      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setRevocation(null)}>Cancel</Button>
-        <Button variant="destructive" disabled={busy} onClick={() => { void revoke() }}>{busy ? 'Revoking…' : 'Confirm revocation'}</Button></div>
+      <div className="report-actions"><Button variant="secondary" disabled={busy} onClick={() => setRevocation(null)}>{t("Cancel")}</Button>
+        <Button variant="destructive" disabled={busy} onClick={() => { void revoke() }}>{busy ? t("Revoking…") : t("Confirm revocation")}</Button></div>
     </Dialog>
   </section>
 }

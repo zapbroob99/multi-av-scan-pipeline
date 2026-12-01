@@ -1,5 +1,9 @@
 # MASP session handoff
 
+## Public pilot.42
+
+The console supports Turkish and English, including report views and language selection on the sign-in screen. Administrators can generate service client tokens, configure ICAP service paths on a shared listener and manage immutable YARA rule packages.
+
 ## LDAP directory discovery (pilot.28)
 
 The admin connection settings page can search the saved LDAP base by user or

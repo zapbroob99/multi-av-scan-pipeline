@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n'
 import { currentZoneLabel } from '../lib/utils'
 
 /** "From" and "To" days for a history list's filter form. Both days are
@@ -6,8 +7,8 @@ import { currentZoneLabel } from '../lib/utils'
 export function DateRangeFields({ params, idPrefix }: { params: URLSearchParams; idPrefix: string }) {
   const help = `${idPrefix}-date-help`
   return <>
-    <label>From<input type="date" name="from" defaultValue={params.get('from') || ''} min="2000-01-01" max="9999-12-31" aria-describedby={help} /></label>
-    <label>To<input type="date" name="to" defaultValue={params.get('to') || ''} min="2000-01-01" max="9999-12-31" aria-describedby={help} /></label>
-    <small id={help} className="muted date-range-help">Whole days in your time zone ({currentZoneLabel()}), both included.</small>
+    <label>{t("From")}<input type="date" name="from" defaultValue={params.get('from') || ''} min="2000-01-01" max="9999-12-31" aria-describedby={help} /></label>
+    <label>{t("To")}<input type="date" name="to" defaultValue={params.get('to') || ''} min="2000-01-01" max="9999-12-31" aria-describedby={help} /></label>
+    <small id={help} className="muted date-range-help">{t("Whole days in your time zone (")}{currentZoneLabel()}{t("), both included.")}</small>
   </>
 }
